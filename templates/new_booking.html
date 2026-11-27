@@ -1,0 +1,647 @@
+{% extends "base.html" %}
+
+{% block extra_css %}
+<style>
+.booking-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 28px;
+}
+.category-switch {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin-bottom: 24px;
+}
+.category-card {
+    border: 2px solid var(--gray-200);
+    border-radius: var(--border-radius-lg);
+    padding: 16px;
+    cursor: pointer;
+    transition: var(--transition);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--white);
+}
+.category-card:hover {
+    border-color: var(--primary-light);
+}
+.category-card.active {
+    border-color: var(--primary);
+    background: rgba(15, 37, 68, 0.04);
+    box-shadow: var(--shadow-sm);
+}
+.category-card input[type="radio"] {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--primary);
+}
+.gst-options {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-top: 6px;
+}
+.gst-pill {
+    border: 1.5px solid var(--gray-300);
+    border-radius: var(--border-radius);
+    padding: 10px 12px;
+    cursor: pointer;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    background: var(--white);
+    transition: var(--transition);
+}
+.gst-pill:has(input:checked) {
+    border-color: var(--primary);
+    background: rgba(15, 37, 68, 0.05);
+}
+.autocomplete-dropdown {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    background: var(--white);
+    border: 1px solid var(--gray-300);
+    border-radius: 0 0 10px 10px;
+    box-shadow: var(--shadow-lg);
+    max-height: 250px;
+    overflow-y: auto;
+    z-index: 1000;
+}
+.autocomplete-item {
+    padding: 12px 15px;
+    cursor: pointer;
+    border-bottom: 1px solid var(--gray-100);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+.autocomplete-item:last-child { border-bottom: none; }
+.autocomplete-item:hover { background: var(--gray-50); }
+.autocomplete-item strong { color: var(--dark); }
+.autocomplete-item small { color: var(--gray-500); }
+.is-hidden { display: none; }
+
+@media (max-width: 900px) {
+    .booking-grid { grid-template-columns: 1fr; gap: 20px; }
+}
+@media (max-width: 640px) {
+    .category-switch { grid-template-columns: 1fr; }
+    .gst-options { grid-template-columns: 1fr; }
+}
+</style>
+{% endblock %}
+
+{% block title %}New Booking - {{ hotel.name }}{% endblock %}
+{% block page_title %}New Check-in{% endblock %}
+
+{% block content %}
+{% set active_cat = selected_category if selected_category is defined else request.args.get('category', 'normal') %}
+{% set current_gst_rate = (gst_rate if gst_rate is defined else hotel.gst_rate)|float %}
+{% set extra_charge_val = (hotel.extra_person_charge if hotel.extra_person_charge is defined else 300)|float %}
+
+<div class="card" id="booking-config" data-gst-rate="{{ current_gst_rate }}" data-extra-rate="{{ extra_charge_val }}">
+    <div class="card-header">
+        <h3 class="card-title">New Check-in Registration</h3>
+        <a href="{{ url_for('bookings') }}" class="btn btn-sm btn-outline">
+            <i class="fas fa-arrow-left"></i> Back
+        </a>
+    </div>
+    <div class="card-body">
+        <form method="POST" id="bookingForm" onsubmit="return validateForm()">
+            {{ form.hidden_tag() }}
+            
+            <!-- Booking Category Selector: Normal vs Custom Booking -->
+            <div class="form-group">
+                <label class="form-label">Select Booking Type *</label>
+                <div class="category-switch">
+                    <label class="category-card {% if active_cat != 'custom' %}active{% endif %}" id="card-normal" onclick="switchBookingCategory('normal')">
+                        <input type="radio" name="booking_category" value="normal" {% if active_cat != 'custom' %}checked{% endif %}>
+                        <div>
+                            <strong style="display: block; color: var(--primary); font-size: 15px;">
+                                <i class="fas fa-bed"></i> Normal Booking
+                            </strong>
+                            <small style="color: var(--gray-500);">Standard individual room check-in (Classic, Deluxe, Suite)</small>
+                        </div>
+                    </label>
+                    <label class="category-card {% if active_cat == 'custom' %}active{% endif %}" id="card-custom" onclick="switchBookingCategory('custom')">
+                        <input type="radio" name="booking_category" value="custom" {% if active_cat == 'custom' %}checked{% endif %}>
+                        <div>
+                            <strong style="display: block; color: var(--primary); font-size: 15px;">
+                                <i class="fas fa-star" style="color: var(--accent);"></i> Custom Booking
+                            </strong>
+                            <small style="color: var(--gray-500);">Event, bulk rooms, hall, or custom negotiated rate</small>
+                        </div>
+                    </label>
+                </div>
+            </div>
+
+            <div class="booking-grid">
+                <!-- Left Column: Customer & Billing Details -->
+                <div>
+                    <h4 style="color: var(--primary); margin-bottom: 18px;">Customer Details</h4>
+                    
+                    <div class="form-group" style="position: relative;">
+                        <label class="form-label">Select Customer *</label>
+                        <div style="position: relative;">
+                            <input type="text" id="customer_search" class="form-control" placeholder="Type name or phone, or click to list..." autocomplete="off">
+                            <div id="customer_dropdown" class="autocomplete-dropdown is-hidden"></div>
+                        </div>
+                        <input type="hidden" id="customer_id" name="customer_id" value="">
+                        <small style="color: var(--gray-500); display: inline-block; margin-top: 5px;">
+                            <a href="{{ url_for('new_customer') }}" target="_blank" style="color: var(--primary); font-weight: 600;">
+                                <i class="fas fa-plus"></i> Add New Customer
+                            </a>
+                        </small>
+                    </div>
+                    
+                    <div id="customer-details-section" class="is-hidden">
+                        <div id="customer-accompanying-persons"></div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label class="form-label">Number of Persons *</label>
+                        <input type="number" name="number_of_persons" id="number_of_persons" class="form-control" value="1" min="1" max="100" onchange="updateExtraPersonChargeUI()">
+                        <small style="color: var(--gray-500);">Total guests staying (including primary guest)</small>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label class="form-label">GST Billing Mode *</label>
+                        <div class="gst-options">
+                            <label class="gst-pill">
+                                <input type="radio" name="gst_mode" value="no_gst" checked onchange="calculateBillSummary()">
+                                <div>
+                                    <strong style="display: block; font-size: 13px;">Exclude GST</strong>
+                                    <small style="color: var(--gray-500); font-size: 11px;">No GST charged (0%)</small>
+                                </div>
+                            </label>
+                            <label class="gst-pill">
+                                <input type="radio" name="gst_mode" value="exclude" onchange="calculateBillSummary()">
+                                <div>
+                                    <strong style="display: block; font-size: 13px;">Add GST (+{{ current_gst_rate|int }}%)</strong>
+                                    <small style="color: var(--gray-500); font-size: 11px;">GST added on top</small>
+                                </div>
+                            </label>
+                            <label class="gst-pill">
+                                <input type="radio" name="gst_mode" value="include" onchange="calculateBillSummary()">
+                                <div>
+                                    <strong style="display: block; font-size: 13px;">Include GST</strong>
+                                    <small style="color: var(--gray-500); font-size: 11px;">Included in rate</small>
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label class="form-label">Purpose of Visit *</label>
+                        <input type="text" name="purpose_of_visit" id="purpose_of_visit" class="form-control" placeholder="Type or select purpose..." list="purpose-list" required>
+                        <datalist id="purpose-list">
+                            <option value="Business">
+                            <option value="Personal/Holiday">
+                            <option value="Medical">
+                            <option value="Event / Group">
+                            <option value="Other">
+                        </datalist>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
+                            <input type="checkbox" id="company_billing" name="company_billing" style="width: 18px; height: 18px;">
+                            <span style="font-weight: 600;">Company / GST Billing</span>
+                            <span style="color: var(--gray-500); font-size: 12px;">(Invoice in company name)</span>
+                        </label>
+                    </div>
+                    
+                    <div id="company-details" class="is-hidden" style="background: var(--gray-50); padding: 15px; border-radius: var(--border-radius); border: 1px solid var(--gray-200);">
+                        <div class="form-group">
+                            <label class="form-label">Company Name *</label>
+                            {{ form.billing_name(class="form-control", placeholder="Enter company name for billing") }}
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Company GST Number</label>
+                            <input type="text" name="company_gst" class="form-control" placeholder="e.g., 22AAAAA0000A1Z5">
+                        </div>
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label class="form-label">Company Address</label>
+                            <input type="text" name="company_address" class="form-control" placeholder="Enter company billing address">
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Right Column: Room / Custom Package & Schedule -->
+                <div>
+                    <h4 style="color: var(--primary); margin-bottom: 18px;" id="right-section-title">
+                        {{ 'Custom Booking Details' if active_cat == 'custom' else 'Room Details' }}
+                    </h4>
+                    
+                    <!-- Normal Room Selection -->
+                    <div id="normal-room-fields" class="{% if active_cat == 'custom' %}is-hidden{% endif %}">
+                        <div class="form-group">
+                            <label class="form-label">Select Room *</label>
+                            {{ form.room_id(class="form-control form-select", id="room_id") }}
+                            {% if form.room_id.errors %}
+                            <span style="color: var(--danger); font-size: 12px;">{{ form.room_id.errors[0] }}</span>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <!-- Custom Booking Fields -->
+                    <div id="custom-booking-fields" class="{% if active_cat != 'custom' %}is-hidden{% endif %}">
+                        <div class="form-group">
+                            <label class="form-label">Custom Booking Title / Package *</label>
+                            <input type="text" name="custom_title" id="custom_title" class="form-control" placeholder="e.g., Hall + 5 Rooms Package / Corporate Event" oninput="calculateBillSummary()">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Rate per Day / Night (Rs.) *</label>
+                            <input type="number" name="custom_rate" id="custom_rate" class="form-control" placeholder="e.g., 10000" min="1" step="0.01" oninput="calculateBillSummary()">
+                        </div>
+                    </div>
+                    
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label">Check-in Date *</label>
+                            {{ form.check_in(class="form-control", type="date", id="check_in") }}
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Check-in Time *</label>
+                            <input type="time" name="check_in_time" id="check_in_time" class="form-control" required>
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label">Expected Check-out Date *</label>
+                            {{ form.check_out(class="form-control", type="date", id="check_out") }}
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Expected Check-out Time</label>
+                            <input type="time" name="check_out_time" id="check_out_time" class="form-control" value="12:00">
+                        </div>
+                    </div>
+                    
+                    <div id="extra-person-info" class="is-hidden" style="background: var(--warning-light); padding: 14px; border-radius: var(--border-radius); margin-top: 10px;">
+                        <h5 style="margin: 0 0 6px; color: var(--warning);">
+                            <i class="fas fa-info-circle"></i> Extra Person Charges
+                        </h5>
+                        <p style="margin: 0; font-size: 13px;" id="extra-person-text"></p>
+                    </div>
+
+                    <div id="booking-summary"></div>
+                </div>
+            </div>
+            
+            <hr style="margin: 26px 0; border-color: var(--gray-200);">
+            
+            <h4 style="color: var(--primary); margin-bottom: 16px;">Advance Payment & Notes</h4>
+            
+            <div class="form-row" style="max-width: 600px;">
+                <div class="form-group">
+                    <label class="form-label">Advance Amount (Rs.)</label>
+                    {{ form.advance_amount(class="form-control", placeholder="0.00", type="number", step="0.01", id="advance_amount", oninput="calculateBillSummary()") }}
+                    <small style="color: var(--gray-500);">Enter 0 if no advance collected now</small>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Advance Payment Mode</label>
+                    <select name="advance_payment_method" class="form-control form-select">
+                        <option value="cash">Cash</option>
+                        <option value="upi">UPI / QR</option>
+                        <option value="card">Card</option>
+                    </select>
+                </div>
+            </div>
+            
+            <div class="form-group">
+                <label class="form-label">Notes</label>
+                {{ form.notes(class="form-control", rows="2", placeholder="Any special instructions or requests...") }}
+            </div>
+            
+            <div style="margin-top: 22px; display: flex; gap: 12px; flex-wrap: wrap;">
+                <button type="submit" class="btn btn-success btn-lg">
+                    <i class="fas fa-user-check"></i> Complete Check-in
+                </button>
+                <a href="{{ url_for('bookings') }}" class="btn btn-outline btn-lg">
+                    Cancel
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Safe JSON data carrier for VS Code -->
+<div id="customers-json-store" class="is-hidden" data-customers='[{% for c in customers %}{"id":{{ c.id }},"name":{{ c.name|tojson }},"phone":{{ c.phone|tojson }}}{{ "," if not loop.last }}{% endfor %}]'></div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const configEl = document.getElementById('booking-config');
+const GST_RATE = parseFloat(configEl?.dataset.gstRate || '5');
+const EXTRA_PERSON_RATE = parseFloat(configEl?.dataset.extraRate || '300');
+
+function switchBookingCategory(category) {
+    const normalCard = document.getElementById('card-normal');
+    const customCard = document.getElementById('card-custom');
+    const normalFields = document.getElementById('normal-room-fields');
+    const customFields = document.getElementById('custom-booking-fields');
+    const sectionTitle = document.getElementById('right-section-title');
+    const extraInfo = document.getElementById('extra-person-info');
+
+    const radio = document.querySelector(`input[name="booking_category"][value="${category}"]`);
+    if (radio) radio.checked = true;
+
+    if (category === 'custom') {
+        normalCard.classList.remove('active');
+        customCard.classList.add('active');
+        normalFields.classList.add('is-hidden');
+        customFields.classList.remove('is-hidden');
+        sectionTitle.textContent = 'Custom Booking Details';
+        if (extraInfo) extraInfo.classList.add('is-hidden');
+    } else {
+        customCard.classList.remove('active');
+        normalCard.classList.add('active');
+        customFields.classList.add('is-hidden');
+        normalFields.classList.remove('is-hidden');
+        sectionTitle.textContent = 'Room Details';
+        updateExtraPersonChargeUI();
+    }
+    calculateBillSummary();
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    const checkInInput = document.getElementById('check_in');
+    const checkOutInput = document.getElementById('check_out');
+    const checkInTimeInput = document.getElementById('check_in_time');
+
+    if (checkInTimeInput && !checkInTimeInput.value) {
+        const now = new Date();
+        checkInTimeInput.value = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+    }
+
+    const customerSearch = document.getElementById('customer_search');
+    const customerIdInput = document.getElementById('customer_id');
+    const customerDropdown = document.getElementById('customer_dropdown');
+    const storeEl = document.getElementById('customers-json-store');
+    let customers = [];
+    try {
+        customers = JSON.parse(storeEl?.dataset.customers || '[]');
+    } catch (e) {
+        customers = [];
+    }
+    
+    function renderCustomerList(list) {
+        if (list.length > 0) {
+            customerDropdown.innerHTML = list.map(c =>
+                `<div class="autocomplete-item" onclick="selectCustomer(${c.id}, '${c.name.replace(/'/g, "\\'")} (${c.phone})')">
+                    <strong>${c.name}</strong> <small>${c.phone}</small>
+                </div>`
+            ).join('');
+        } else {
+            customerDropdown.innerHTML = '<div class="autocomplete-item" style="color: var(--gray-500);">No customers found</div>';
+        }
+        customerDropdown.classList.remove('is-hidden');
+    }
+    
+    if (customerSearch && customerIdInput && customerDropdown) {
+        customerSearch.addEventListener('input', function() {
+            const q = this.value.trim().toLowerCase();
+            if (!q) return renderCustomerList(customers);
+            renderCustomerList(customers.filter(c => c.name.toLowerCase().includes(q) || c.phone.includes(q)));
+        });
+        customerSearch.addEventListener('focus', function() {
+            const q = this.value.trim().toLowerCase();
+            renderCustomerList(q ? customers.filter(c => c.name.toLowerCase().includes(q) || c.phone.includes(q)) : customers);
+        });
+        customerSearch.addEventListener('blur', function() {
+            setTimeout(() => { customerDropdown.classList.add('is-hidden'); }, 250);
+        });
+    }
+    
+    window.selectCustomer = function(id, display) {
+        customerSearch.value = display;
+        customerIdInput.value = id;
+        customerDropdown.classList.add('is-hidden');
+        loadCustomerDetails(id);
+    };
+    
+    checkInInput?.addEventListener('change', function() {
+        if (checkOutInput) {
+            checkOutInput.min = this.value;
+            if (!checkOutInput.value || checkOutInput.value <= this.value) {
+                const nextDay = new Date(this.value);
+                nextDay.setDate(nextDay.getDate() + 1);
+                checkOutInput.value = nextDay.toISOString().split('T')[0];
+            }
+        }
+        updateExtraPersonChargeUI();
+    });
+    
+    checkOutInput?.addEventListener('change', updateExtraPersonChargeUI);
+    document.getElementById('room_id')?.addEventListener('change', updateExtraPersonChargeUI);
+    document.getElementById('number_of_persons')?.addEventListener('input', updateExtraPersonChargeUI);
+    
+    const companyCheckbox = document.getElementById('company_billing');
+    const companyDetails = document.getElementById('company-details');
+    if (companyCheckbox && companyDetails) {
+        companyCheckbox.addEventListener('change', function() {
+            companyDetails.classList.toggle('is-hidden', !this.checked);
+        });
+    }
+
+    updateExtraPersonChargeUI();
+});
+
+function updateExtraPersonChargeUI() {
+    const category = document.querySelector('input[name="booking_category"]:checked')?.value || 'normal';
+    const extraPersonInfo = document.getElementById('extra-person-info');
+    const extraPersonText = document.getElementById('extra-person-text');
+    
+    if (category === 'custom') {
+        if (extraPersonInfo) extraPersonInfo.classList.add('is-hidden');
+        calculateBillSummary();
+        return;
+    }
+
+    const roomSelect = document.getElementById('room_id');
+    const numberOfPersons = parseInt(document.getElementById('number_of_persons')?.value) || 1;
+    
+    if (!roomSelect?.value) {
+        if (extraPersonInfo) extraPersonInfo.classList.add('is-hidden');
+        return;
+    }
+    
+    const roomText = roomSelect.options[roomSelect.selectedIndex]?.text || '';
+    const isSuite = roomText.toLowerCase().includes('suite');
+    const threshold = isSuite ? 3 : 2;
+    const roomTypeName = isSuite ? 'Suite' : 'Classic / Deluxe';
+    
+    if (extraPersonInfo && extraPersonText) {
+        if (numberOfPersons > threshold) {
+            const extraPersons = numberOfPersons - threshold;
+            extraPersonInfo.classList.remove('is-hidden');
+            extraPersonText.innerHTML = `<b>${roomTypeName} Room:</b> Free up to ${threshold} guests.<br>Extra charge: <b>Rs. ${EXTRA_PERSON_RATE}/person/night</b> (${extraPersons} extra guest(s))`;
+        } else {
+            extraPersonInfo.classList.add('is-hidden');
+        }
+    }
+    calculateBillSummary();
+}
+
+function calculateBillSummary() {
+    const category = document.querySelector('input[name="booking_category"]:checked')?.value || 'normal';
+    const checkIn = document.getElementById('check_in')?.value;
+    const checkOut = document.getElementById('check_out')?.value;
+    
+    let nights = 1;
+    if (checkIn && checkOut) {
+        const diff = Math.ceil((new Date(checkOut) - new Date(checkIn)) / (1000 * 60 * 60 * 24));
+        nights = diff >= 1 ? diff : 1;
+    }
+
+    let ratePerNight = 0;
+    let extraPersonCharge = 0;
+    let extraPersons = 0;
+    let itemLabel = 'Room Charge';
+
+    if (category === 'custom') {
+        ratePerNight = parseFloat(document.getElementById('custom_rate')?.value) || 0;
+        itemLabel = document.getElementById('custom_title')?.value.trim() || 'Custom Package';
+    } else {
+        const roomSelect = document.getElementById('room_id');
+        if (!roomSelect?.value) return;
+        const roomText = roomSelect.options[roomSelect.selectedIndex]?.text || '';
+        ratePerNight = parseFloat(roomText.match(/Rs\.\s*([\d,]+)/)?.[1]?.replace(/,/g, '') || 0);
+        const isSuite = roomText.toLowerCase().includes('suite');
+        const threshold = isSuite ? 3 : 2;
+        const persons = parseInt(document.getElementById('number_of_persons')?.value) || 1;
+        if (persons > threshold) {
+            extraPersons = persons - threshold;
+            extraPersonCharge = extraPersons * EXTRA_PERSON_RATE * nights;
+        }
+    }
+
+    const summaryDiv = document.getElementById('booking-summary');
+    if (!summaryDiv || ratePerNight <= 0) {
+        if (summaryDiv) summaryDiv.innerHTML = '';
+        return;
+    }
+
+    const gstMode = document.querySelector('input[name="gst_mode"]:checked')?.value || 'no_gst';
+    const baseStayTotal = ratePerNight * nights;
+    const subtotal = baseStayTotal + extraPersonCharge;
+    let gstAmount = 0;
+    let totalAmount = subtotal;
+    let baseTaxable = subtotal;
+
+    if (gstMode === 'exclude') {
+        gstAmount = (subtotal * GST_RATE) / 100;
+        totalAmount = subtotal + gstAmount;
+    } else if (gstMode === 'include') {
+        baseTaxable = (subtotal * 100) / (100 + GST_RATE);
+        gstAmount = subtotal - baseTaxable;
+        totalAmount = subtotal;
+    }
+
+    const advance = parseFloat(document.getElementById('advance_amount')?.value) || 0;
+    const pending = Math.max(0, totalAmount - advance);
+
+    let gstRows = '';
+    if (gstMode === 'no_gst') {
+        gstRows = `<tr><td style="color: var(--gray-500);">GST (Excluded / No GST)</td><td style="text-align: right;">Rs. 0.00</td></tr>`;
+    } else if (gstMode === 'exclude') {
+        gstRows = `
+            <tr><td>CGST (${(GST_RATE / 2).toFixed(1)}%)</td><td style="text-align: right;">Rs. ${(gstAmount / 2).toFixed(2)}</td></tr>
+            <tr><td>SGST (${(GST_RATE / 2).toFixed(1)}%)</td><td style="text-align: right;">Rs. ${(gstAmount / 2).toFixed(2)}</td></tr>`;
+    } else {
+        gstRows = `
+            <tr style="color: var(--gray-500); font-size: 12px;"><td>Taxable Value</td><td style="text-align: right;">Rs. ${baseTaxable.toFixed(2)}</td></tr>
+            <tr style="color: var(--gray-500); font-size: 12px;"><td>Included GST (${GST_RATE}%)</td><td style="text-align: right;">Rs. ${gstAmount.toFixed(2)}</td></tr>`;
+    }
+
+    summaryDiv.innerHTML = `
+        <div style="background: var(--gray-50); border: 1px solid var(--gray-200); padding: 18px; border-radius: var(--border-radius); margin-top: 18px;">
+            <h4 style="margin: 0 0 12px; font-size: 15px;">Live Estimate (${nights} Night/Day)</h4>
+            <table style="width: 100%; font-size: 13.5px;">
+                <tr><td>${itemLabel} (${nights} x Rs. ${ratePerNight.toFixed(0)})</td><td style="text-align: right;" class="text-mono">Rs. ${baseStayTotal.toFixed(2)}</td></tr>
+                ${extraPersonCharge > 0 ? `<tr style="color: var(--warning);"><td>Extra Persons (${extraPersons})</td><td style="text-align: right;" class="text-mono">Rs. ${extraPersonCharge.toFixed(2)}</td></tr>` : ''}
+                ${gstRows}
+                <tr style="border-top: 2px solid var(--primary);">
+                    <td style="font-weight: 700; padding-top: 8px;">Estimated Total</td>
+                    <td style="text-align: right; font-weight: 700; padding-top: 8px; color: var(--primary);" class="text-mono">Rs. ${totalAmount.toFixed(2)}</td>
+                </tr>
+                ${advance > 0 ? `<tr><td style="color: var(--success);">Advance Paid</td><td style="text-align: right; color: var(--success);" class="text-mono">-Rs. ${advance.toFixed(2)}</td></tr>` : ''}
+                <tr><td style="font-weight: 600;">Balance Due</td><td style="text-align: right; font-weight: 600;" class="text-mono">Rs. ${pending.toFixed(2)}</td></tr>
+            </table>
+        </div>`;
+}
+
+function loadCustomerDetails(customerId) {
+    const section = document.getElementById('customer-details-section');
+    const personsDiv = document.getElementById('customer-accompanying-persons');
+    if (!customerId) { section.classList.add('is-hidden'); return; }
+    
+    fetch(`/api/customers/${customerId}`)
+        .then(r => r.json())
+        .then(data => {
+            section.classList.remove('is-hidden');
+            if (data.accompanying_persons && data.accompanying_persons.length > 0) {
+                let html = '<div style="background: var(--gray-50); padding: 14px; border-radius: 8px; margin-bottom: 14px; border: 1px solid var(--gray-200);"><h5 style="margin: 0 0 8px; font-size: 13px;">Accompanying Persons:</h5>';
+                data.accompanying_persons.forEach(p => {
+                    html += `<div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
+                        <input type="checkbox" name="accompanying_person_ids" value="${p.id}" id="ap_${p.id}" checked>
+                        <label for="ap_${p.id}" style="margin: 0; cursor: pointer;">${p.name}${p.phone ? ' (' + p.phone + ')' : ''}</label>
+                    </div>`;
+                });
+                html += '</div>';
+                personsDiv.innerHTML = html;
+                document.getElementById('number_of_persons').value = data.accompanying_persons.length + 1;
+            } else {
+                personsDiv.innerHTML = '';
+            }
+            updateExtraPersonChargeUI();
+        })
+        .catch(() => { section.classList.add('is-hidden'); });
+}
+
+function validateForm() {
+    const customerId = document.getElementById('customer_id')?.value;
+    const category = document.querySelector('input[name="booking_category"]:checked')?.value || 'normal';
+    const checkIn = document.getElementById('check_in')?.value;
+    const checkOutInput = document.getElementById('check_out');
+    
+    if (!customerId) {
+        alert('Please select a customer first.');
+        return false;
+    }
+    if (category === 'custom') {
+        const title = document.getElementById('custom_title')?.value.trim();
+        const rate = parseFloat(document.getElementById('custom_rate')?.value) || 0;
+        if (!title || rate <= 0) {
+            alert('Please enter a Custom Booking Title and a valid Rate.');
+            return false;
+        }
+    } else {
+        const roomId = document.getElementById('room_id')?.value;
+        if (!roomId || roomId === '0') {
+            alert('Please select an available room.');
+            return false;
+        }
+    }
+    if (!checkIn) {
+        alert('Please select a check-in date.');
+        return false;
+    }
+    if (checkOutInput && !checkOutInput.value) {
+        const nextDay = new Date(checkIn);
+        nextDay.setDate(nextDay.getDate() + 1);
+        checkOutInput.value = nextDay.toISOString().split('T')[0];
+    }
+    if (checkOutInput && checkOutInput.value <= checkIn) {
+        alert('Check-out date must be after check-in date.');
+        return false;
+    }
+    return true;
+}
+</script>
+{% endblock %}

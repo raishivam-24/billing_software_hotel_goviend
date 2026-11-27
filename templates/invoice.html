@@ -1,0 +1,279 @@
+{% extends "base.html" %}
+
+{% block title %}{{ 'Bill of Supply' if booking.gst_mode == 'no_gst' else 'Tax Invoice' }} - {{ hotel.name }}{% endblock %}
+{% block page_title %}{{ 'Bill of Supply' if booking.gst_mode == 'no_gst' else 'Invoice' }} {{ invoice.invoice_number }}{% endblock %}
+
+{% block extra_css %}
+<style>
+.invoice-signatures {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 40px;
+    padding-top: 20px;
+    gap: 20px;
+    flex-wrap: wrap;
+}
+.sig-box {
+    text-align: center;
+    min-width: 180px;
+}
+.sig-line {
+    height: 55px;
+    width: 200px;
+    border-bottom: 1px solid var(--gray-400);
+    margin: 0 auto;
+}
+.invoice-actions {
+    text-align: center;
+    margin-top: 30px;
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+@media (max-width: 640px) {
+    .invoice-signatures {
+        flex-direction: column;
+        align-items: center;
+    }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+{% set is_no_gst = (booking.gst_mode == 'no_gst') %}
+{% set custom_title_val = booking|attr('custom_title') or 'Custom Booking' %}
+{% set custom_rate_val = (booking|attr('custom_rate') or 0)|float %}
+
+<div class="invoice-box">
+    <div class="invoice-header">
+        <div class="invoice-logo">
+            <img src="{{ url_for('static', filename='logo.png') }}" alt="Hotel Logo" onerror="this.style.display='none'" style="max-height: 110px;">
+            <div>
+                <h2><strong>{{ hotel.name|upper }}</strong></h2>
+                {% if hotel.address %}<p><strong>{{ hotel.address }}</strong></p>{% endif %}
+                <p>
+                    {% if hotel.phone %}<strong>Phone: {{ hotel.phone }}</strong>{% endif %}
+                    {% if hotel.gst and not is_no_gst %}{% if hotel.phone %} | {% endif %}<strong>GSTIN: {{ hotel.gst }}</strong>{% endif %}
+                </p>
+            </div>
+        </div>
+        <div class="invoice-title" style="display: flex; align-items: flex-start; gap: 16px;">
+            <div>
+                <h1><strong>{{ 'BILL OF SUPPLY' if is_no_gst else 'TAX INVOICE' }}</strong></h1>
+                <div class="invoice-meta">
+                    <p><strong>#{{ invoice.invoice_number }}</strong></p>
+                    <p><strong>Date: {{ invoice.generated_at.strftime('%d %b %Y, %I:%M %p') }}</strong></p>
+                </div>
+            </div>
+            <img src="{{ url_for('static', filename='real_scanner.jpeg') }}" alt="QR Code" style="max-height: 80px; max-width: 80px;" onerror="this.style.display='none'">
+        </div>
+    </div>
+    
+    <div class="invoice-info">
+        <div class="invoice-section">
+            <h4><strong>Bill To</strong></h4>
+            <p><strong>{{ booking.billing_name if booking.billing_name else (customer.name if customer else 'Guest') }}</strong></p>
+            {% if booking.company_gst and not is_no_gst %}
+            <p><strong>GSTIN: {{ booking.company_gst }}</strong></p>
+            {% endif %}
+            {% if booking.company_address %}
+            <p><strong>{{ booking.company_address }}</strong></p>
+            {% elif customer and customer.address %}
+            <p><strong>{{ customer.address }}</strong></p>
+            {% endif %}
+        </div>
+        <div class="invoice-section">
+            <h4><strong>Guest Details</strong></h4>
+            <p><strong>{{ customer.name if customer else 'Guest' }}</strong></p>
+            <p><strong>{{ customer.phone if customer else '-' }}</strong></p>
+            {% if customer and customer.address %}
+            <p><strong>{{ customer.address }}</strong></p>
+            {% endif %}
+        </div>
+        <div class="invoice-section">
+            <h4><strong>Booking Details</strong></h4>
+            <p><strong>Booking ID:</strong> {{ booking.booking_id }}</p>
+            <p><strong>Purpose of Visit:</strong> {{ booking.purpose_of_visit or '-' }}</p>
+            {% if booking.booking_category == 'custom' %}
+            <p><strong>Package:</strong> {{ custom_title_val }}</p>
+            {% elif booking.booking_category == 'wedding' %}
+            <p><strong>Package:</strong> {{ booking.wedding_package|replace('_', ' ')|title if booking.wedding_package else 'Custom Package' }}</p>
+            {% elif room %}
+            <p><strong>Room:</strong> {{ room.room_number }} ({{ room.room_type|title }})</p>
+            {% else %}
+            <p><strong>Room:</strong> Custom / Event</p>
+            {% endif %}
+            <p><strong>Persons:</strong> {{ booking.number_of_persons or 1 }}</p>
+            <p><strong>Check-in:</strong> {{ (booking.actual_check_in or booking.check_in).strftime('%d %b %Y, %I:%M %p') }}</p>
+            <p><strong>Check-out:</strong> {{ (booking.actual_check_out or booking.check_out).strftime('%d %b %Y, %I:%M %p') }}</p>
+            <p><strong>Duration:</strong> {{ booking.stay_duration }} Night(s)/Day(s)</p>
+        </div>
+    </div>
+    
+    {% if booking.accompanying_persons %}
+    <div style="margin-bottom: 20px;">
+        <h4 style="color: var(--gray-500); font-size: 12px; text-transform: uppercase; margin-bottom: 10px;"><strong>Accompanying Persons</strong></h4>
+        {% for ap in booking.accompanying_persons %}
+        <span style="display: inline-block; background: var(--gray-100); padding: 5px 12px; border-radius: 15px; margin-right: 8px; margin-bottom: 6px; font-size: 13px;">
+            <strong>{{ ap.name }}{% if ap.phone %} ({{ ap.phone }}){% endif %}</strong>
+        </span>
+        {% endfor %}
+    </div>
+    {% endif %}
+    
+    <div class="table-wrapper">
+        <table class="invoice-table">
+            <thead>
+                <tr>
+                    <th><strong>Description</strong></th>
+                    <th style="text-align: center;"><strong>Qty</strong></th>
+                    <th style="text-align: right;"><strong>Rate</strong></th>
+                    <th style="text-align: right;"><strong>Amount</strong></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if booking.booking_category == 'custom' %}
+                <tr>
+                    <td><strong>{{ custom_title_val }}</strong></td>
+                    <td style="text-align: center;"><strong>{{ booking.stay_duration }}</strong></td>
+                    <td style="text-align: right;" class="text-mono"><strong>Rs. {{ "%.2f"|format(custom_rate_val) }}</strong></td>
+                    <td style="text-align: right;" class="text-mono"><strong>Rs. {{ "%.2f"|format(booking.stay_duration * custom_rate_val) }}</strong></td>
+                </tr>
+                {% elif booking.booking_category == 'wedding' %}
+                {% set pkg_rate = 15000 if booking.wedding_package == 'all_9_ac' else 17000 %}
+                <tr>
+                    <td><strong>{{ booking.wedding_package|replace('_', ' ')|title if booking.wedding_package else 'Custom Package' }}</strong></td>
+                    <td style="text-align: center;"><strong>{{ booking.stay_duration }}</strong></td>
+                    <td style="text-align: right;" class="text-mono"><strong>Rs. {{ "%.2f"|format(pkg_rate) }}</strong></td>
+                    <td style="text-align: right;" class="text-mono"><strong>Rs. {{ "%.2f"|format(booking.stay_duration * pkg_rate) }}</strong></td>
+                </tr>
+                {% elif room %}
+                <tr>
+                    <td><strong>Room Charge ({{ room.room_number }} - {{ room.room_type|title }})</strong></td>
+                    <td style="text-align: center;"><strong>{{ booking.stay_duration }}</strong></td>
+                    <td style="text-align: right;" class="text-mono"><strong>Rs. {{ "%.2f"|format(room.price_per_night|float) }}</strong></td>
+                    <td style="text-align: right;" class="text-mono"><strong>Rs. {{ "%.2f"|format(booking.stay_duration * (room.price_per_night|float)) }}</strong></td>
+                </tr>
+                {% endif %}
+
+                {% if booking.extra_person_charges and booking.extra_person_charges|float > 0 %}
+                <tr>
+                    <td><strong>Extra Person Charges</strong></td>
+                    <td style="text-align: center;"><strong>-</strong></td>
+                    <td style="text-align: right;" class="text-mono"><strong>-</strong></td>
+                    <td style="text-align: right;" class="text-mono"><strong>Rs. {{ "%.2f"|format(booking.extra_person_charges|float) }}</strong></td>
+                </tr>
+                {% endif %}
+
+                {% for ec in booking.extra_charges_list %}
+                <tr>
+                    <td><strong>{{ ec.description if ec.description else ec.charge_type|replace('_', ' ')|title }}</strong></td>
+                    <td style="text-align: center;"><strong>{{ ec.quantity }}</strong></td>
+                    <td style="text-align: right;" class="text-mono"><strong>Rs. {{ "%.2f"|format((ec.amount|float) / (ec.quantity if ec.quantity > 0 else 1)) }}</strong></td>
+                    <td style="text-align: right;" class="text-mono"><strong>Rs. {{ "%.2f"|format(ec.amount|float) }}</strong></td>
+                </tr>
+                {% endfor %}
+
+                {% if booking.discount and booking.discount|float > 0 %}
+                <tr>
+                    <td><strong>Discount</strong></td>
+                    <td></td>
+                    <td></td>
+                    <td style="text-align: right; color: var(--success);" class="text-mono"><strong>- Rs. {{ "%.2f"|format(booking.discount|float) }}</strong></td>
+                </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+    
+    <div class="invoice-totals">
+        <table>
+            <tr>
+                <td><strong>Subtotal:</strong></td>
+                <td style="text-align: right;" class="text-mono"><strong>Rs. {{ "%.2f"|format(booking.subtotal|float) }}</strong></td>
+            </tr>
+            {% if not is_no_gst and booking.gst_amount and booking.gst_amount|float > 0 %}
+                {% if booking.gst_mode == 'include' %}
+                <tr style="color: var(--gray-500); font-size: 12px;">
+                    <td>(Incl.) CGST {{ "%.1f"|format(booking.gst_rate|float / 2) }}%:</td>
+                    <td style="text-align: right;">Rs. {{ "%.2f"|format(booking.gst_amount|float / 2) }}</td>
+                </tr>
+                <tr style="color: var(--gray-500); font-size: 12px;">
+                    <td>(Incl.) SGST {{ "%.1f"|format(booking.gst_rate|float / 2) }}%:</td>
+                    <td style="text-align: right;">Rs. {{ "%.2f"|format(booking.gst_amount|float / 2) }}</td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td><strong>CGST ({{ "%.1f"|format(booking.gst_rate|float / 2) }}%):</strong></td>
+                    <td style="text-align: right;" class="text-mono"><strong>Rs. {{ "%.2f"|format(booking.gst_amount|float / 2) }}</strong></td>
+                </tr>
+                <tr>
+                    <td><strong>SGST ({{ "%.1f"|format(booking.gst_rate|float / 2) }}%):</strong></td>
+                    <td style="text-align: right;" class="text-mono"><strong>Rs. {{ "%.2f"|format(booking.gst_amount|float / 2) }}</strong></td>
+                </tr>
+                {% endif %}
+            {% else %}
+            <tr style="color: var(--gray-500); font-size: 12.5px;">
+                <td><strong>GST (Excluded / Exempt):</strong></td>
+                <td style="text-align: right;" class="text-mono"><strong>Rs. 0.00</strong></td>
+            </tr>
+            {% endif %}
+            <tr style="border-top: 2px solid var(--primary);">
+                <td style="padding-top: 10px; font-size: 16px;"><strong>Grand Total:</strong></td>
+                <td style="text-align: right; padding-top: 10px; font-size: 16px; color: var(--primary);" class="text-mono"><strong>Rs. {{ "%.2f"|format(booking.total_amount|float) }}</strong></td>
+            </tr>
+            {% if booking.advance_amount and booking.advance_amount|float > 0 and booking.pending_amount|float > 0 %}
+            <tr>
+                <td><strong>Amount Paid:</strong></td>
+                <td style="text-align: right; color: var(--success);" class="text-mono"><strong>- Rs. {{ "%.2f"|format(booking.advance_amount|float) }}</strong></td>
+            </tr>
+            {% endif %}
+            {% if booking.pending_amount and booking.pending_amount|float > 0 %}
+            <tr>
+                <td style="color: var(--danger);"><strong>Balance Due:</strong></td>
+                <td style="text-align: right; color: var(--danger);" class="text-mono"><strong>Rs. {{ "%.2f"|format(booking.pending_amount|float) }}</strong></td>
+            </tr>
+            {% else %}
+            <tr>
+                <td style="color: var(--success);"><strong>Payment Status:</strong></td>
+                <td style="text-align: right; color: var(--success);" class="text-mono"><strong>PAID IN FULL</strong></td>
+            </tr>
+            {% endif %}
+        </table>
+    </div>
+    
+    <div class="invoice-footer">
+        <p><i class="fas fa-check-circle" style="color: var(--success);"></i> <strong>Thank you for staying with us!</strong></p>
+        <p style="font-size: 11px; margin-top: 8px;"><strong>Terms: Check-out time is 12:00 PM. Late checkout charges apply after that.</strong></p>
+    </div>
+    
+    <div class="invoice-signatures">
+        <div class="sig-box">
+            <p style="font-size: 12px; color: var(--gray-500); margin-bottom: 5px;"><strong>Guest Signature</strong></p>
+            <div class="sig-line"></div>
+            <p style="margin: 6px 0 0; font-size: 11.5px;"><strong>{{ customer.name if customer else 'Guest' }}</strong></p>
+        </div>
+        <div class="sig-box">
+            <p style="font-size: 12px; color: var(--gray-500); margin-bottom: 5px;"><strong>For {{ hotel.name|upper }}</strong></p>
+            <div class="sig-line"></div>
+            <p style="padding-top: 6px; margin: 6px 0 0; font-size: 11.5px;">
+                <strong>Authorised Signatory</strong><br>
+                <span style="color: var(--gray-500);">{{ hotel.owner }}</span>
+            </p>
+        </div>
+    </div>
+    
+    <div class="invoice-actions no-print">
+        <button type="button" onclick="window.print()" class="btn btn-primary">
+            <i class="fas fa-print"></i> Print Invoice
+        </button>
+        <a href="{{ url_for('download_invoice', invoice_id=invoice.id) }}" class="btn btn-success">
+            <i class="fas fa-download"></i> Download PDF
+        </a>
+        <a href="{{ url_for('bookings') }}" class="btn btn-outline">
+            <i class="fas fa-arrow-left"></i> Back to Bookings
+        </a>
+    </div>
+</div>
+{% endblock %}

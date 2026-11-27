@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+
+{% block title %}Bookings - {{ hotel.name }}{% endblock %}
+{% block page_title %}Bookings{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title">Bookings Management</h3>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <a href="{{ url_for('new_booking', category='normal') }}" class="btn btn-primary">
+                <i class="fas fa-bed"></i> Normal Booking
+            </a>
+            <a href="{{ url_for('new_booking', category='custom') }}" class="btn btn-gold">
+                <i class="fas fa-star"></i> Custom Booking
+            </a>
+        </div>
+    </div>
+    <div class="card-body">
+        <div class="filters">
+            <a href="{{ url_for('bookings') }}" class="filter-btn {% if not status or status == 'all' %}active{% endif %}">
+                All {% if not status or status == 'all' %}<span class="badge badge-primary" style="margin-left: 5px;">{{ bookings|length }}</span>{% endif %}
+            </a>
+            <a href="{{ url_for('bookings', status='checked_in') }}" class="filter-btn {% if status == 'checked_in' %}active{% endif %}">
+                Checked In
+            </a>
+            <a href="{{ url_for('bookings', status='checked_out') }}" class="filter-btn {% if status == 'checked_out' %}active{% endif %}">
+                Checked Out
+            </a>
+            <a href="{{ url_for('bookings', status='cancelled') }}" class="filter-btn {% if status == 'cancelled' %}active{% endif %}">
+                Cancelled
+            </a>
+        </div>
+        
+        {% if bookings %}
+        <div class="table-wrapper">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Booking ID</th>
+                        <th>Type</th>
+                        <th>Customer</th>
+                        <th>Room / Package</th>
+                        <th>Check-in</th>
+                        <th>Check-out</th>
+                        <th>Total & GST</th>
+                        <th>Payment</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for booking in bookings %}
+                    {% set customer = booking.customer %}
+                    {% set room = booking.room %}
+                    <tr>
+                        <td class="text-mono">
+                            <a href="{{ url_for('booking_detail', booking_id=booking.id) }}" style="font-weight: 600; color: var(--primary); text-decoration: none;">
+                                {{ booking.booking_id }}
+                            </a>
+                        </td>
+                        <td>
+                            {% if booking.booking_category == 'custom' %}
+                            <span class="badge badge-warning"><i class="fas fa-star"></i> Custom</span>
+                            {% elif booking.booking_category == 'wedding' %}
+                            <span class="badge badge-warning">Package</span>
+                            {% else %}
+                            <span class="badge badge-primary">Normal</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <strong>{{ customer.name if customer else 'N/A' }}</strong>
+                            {% if customer and customer.phone %}
+                            <br><small style="color: var(--gray-500);">{{ customer.phone }}</small>
+                            {% endif %}
+                        </td>
+                        <td class="text-mono">
+                            {% if booking.booking_category == 'custom' %}
+                                {{ booking.custom_title or 'Custom Booking' }}
+                            {% elif booking.booking_category == 'wedding' %}
+                                {{ booking.wedding_package|replace('_', ' ')|title if booking.wedding_package else 'Package' }}
+                            {% else %}
+                                {{ room.room_number if room else 'N/A' }}
+                            {% endif %}
+                        </td>
+                        <td>
+                            {{ (booking.actual_check_in or booking.check_in).strftime('%d %b %Y') }}
+                        </td>
+                        <td>
+                            {{ (booking.actual_check_out or booking.check_out).strftime('%d %b %Y') }}
+                        </td>
+                        <td class="text-mono">
+                            <strong>Rs. {{ "%.2f"|format(booking.total_amount|float) }}</strong>
+                            {% if booking.gst_mode == 'no_gst' or (booking.gst_amount|float) == 0 %}
+                            <br><small style="color: var(--gray-500); font-size: 10px;">Excl. GST (No GST)</small>
+                            {% else %}
+                            <br><small style="color: var(--gray-500); font-size: 10px;">GST: {{ "%.2f"|format(booking.gst_amount|float / 2) }} + {{ "%.2f"|format(booking.gst_amount|float / 2) }}</small>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if booking.pending_amount|float > 0 %}
+                            <span class="badge badge-warning text-mono">Due: Rs. {{ "%.0f"|format(booking.pending_amount|float) }}</span>
+                            {% else %}
+                            <span class="badge badge-success"><i class="fas fa-check"></i> Paid</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span class="badge badge-{{ 'info' if booking.status == 'checked_in' else 'success' if booking.status == 'checked_out' else 'danger' }}">
+                                {{ booking.status|replace('_', ' ')|title }}
+                            </span>
+                        </td>
+                        <td>
+                            <div style="display: flex; gap: 6px;">
+                                <a href="{{ url_for('booking_detail', booking_id=booking.id) }}" class="btn btn-sm btn-outline" title="View Details">
+                                    <i class="fas fa-eye"></i>
+                                </a>
+                                {% if booking.status == 'checked_in' %}
+                                <a href="{{ url_for('checkout', booking_id=booking.id) }}" class="btn btn-sm btn-success" title="Process Check-out">
+                                    <i class="fas fa-sign-out-alt"></i> Checkout
+                                </a>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <i class="fas fa-calendar-times"></i>
+            <h3>No Bookings Found</h3>
+            <p>{% if status == 'checked_in' %}No active bookings. All guests have checked out.{% elif status == 'checked_out' %}No checked out bookings yet.{% elif status == 'cancelled' %}No cancelled bookings.{% else %}Start by creating a Normal or Custom booking.{% endif %}</p>
+            <div style="display: flex; gap: 10px; justify-content: center; margin-top: 15px; flex-wrap: wrap;">
+                <a href="{{ url_for('new_booking', category='normal') }}" class="btn btn-primary">
+                    <i class="fas fa-bed"></i> Normal Booking
+                </a>
+                <a href="{{ url_for('new_booking', category='custom') }}" class="btn btn-gold">
+                    <i class="fas fa-star"></i> Custom Booking
+                </a>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

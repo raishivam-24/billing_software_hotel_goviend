@@ -1,0 +1,226 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - {{ hotel.name }}{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block extra_css %}
+<style>
+.dashboard-layout {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 24px;
+    align-items: start;
+}
+.summary-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.summary-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 11px 14px;
+    background: var(--gray-50);
+    border: 1px solid var(--gray-200);
+    border-radius: var(--border-radius);
+}
+@media (max-width: 992px) {
+    .dashboard-layout {
+        grid-template-columns: 1fr;
+    }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="stats-grid">
+    <div class="stat-card">
+        <div class="stat-icon primary">
+            <i class="fas fa-rupee-sign"></i>
+        </div>
+        <div class="stat-content">
+            <h3>Rs. {{ (stats.today_revenue or 0)|int }}</h3>
+            <p>Today's Revenue</p>
+        </div>
+    </div>
+    
+    <div class="stat-card">
+        <div class="stat-icon success">
+            <i class="fas fa-bed"></i>
+        </div>
+        <div class="stat-content">
+            <h3>{{ (stats.occupancy_rate or 0)|int }}%</h3>
+            <p>Occupancy Rate</p>
+        </div>
+    </div>
+    
+    <div class="stat-card">
+        <div class="stat-icon warning">
+            <i class="fas fa-clock"></i>
+        </div>
+        <div class="stat-content">
+            <h3>Rs. {{ (stats.pending_payments or 0)|int }}</h3>
+            <p>Pending Payments</p>
+        </div>
+    </div>
+    
+    <div class="stat-card">
+        <div class="stat-icon danger">
+            <i class="fas fa-sign-out-alt"></i>
+        </div>
+        <div class="stat-content">
+            <h3>{{ stats.today_checkouts or 0 }}</h3>
+            <p>Check-outs Today</p>
+        </div>
+    </div>
+</div>
+
+<div class="dashboard-layout">
+    <div>
+        <div class="card">
+            <div class="card-header">
+                <h3 class="card-title">Room Status</h3>
+                <a href="{{ url_for('rooms') }}" class="btn btn-sm btn-outline">
+                    <i class="fas fa-eye"></i> View All
+                </a>
+            </div>
+            <div class="card-body">
+                {% if rooms %}
+                <div class="room-grid">
+                    {% for room in rooms %}
+                    <div class="room-card {{ room.status }}" data-room-id="{{ room.id }}">
+                        <div class="room-number">{{ room.room_number }}</div>
+                        <div class="room-type">{{ room.room_type|title }}</div>
+                        <div class="room-price">Rs. {{ room.price_per_night|int }}/night</div>
+                        <span class="room-status-badge {{ room.status }}">
+                            {{ room.status|title }}
+                        </span>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="empty-state" style="padding: 30px 15px;">
+                    <i class="fas fa-door-closed"></i>
+                    <h3>No Rooms Configured</h3>
+                    <p>Add rooms in the Rooms section to view live status.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        
+        <div class="card">
+            <div class="card-header">
+                <h3 class="card-title">Quick Actions</h3>
+            </div>
+            <div class="card-body">
+                <div class="quick-actions">
+                    <a href="{{ url_for('new_booking', category='normal') }}" class="quick-action-btn">
+                        <i class="fas fa-bed"></i>
+                        <span>Normal Booking</span>
+                    </a>
+                    <a href="{{ url_for('new_booking', category='custom') }}" class="quick-action-btn">
+                        <i class="fas fa-star" style="color: var(--accent);"></i>
+                        <span>Custom Booking</span>
+                    </a>
+                    <a href="{{ url_for('bookings') }}" class="quick-action-btn">
+                        <i class="fas fa-list"></i>
+                        <span>All Bookings</span>
+                    </a>
+                    <a href="{{ url_for('customers') }}" class="quick-action-btn">
+                        <i class="fas fa-user-plus"></i>
+                        <span>Customers</span>
+                    </a>
+                    <a href="{{ url_for('reports') }}" class="quick-action-btn">
+                        <i class="fas fa-chart-pie"></i>
+                        <span>Reports</span>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div>
+        <div class="card">
+            <div class="card-header">
+                <h3 class="card-title">Recent Bookings</h3>
+                <a href="{{ url_for('bookings') }}" class="btn btn-sm btn-outline">All</a>
+            </div>
+            <div class="card-body" style="padding: 0;">
+                {% if recent_bookings %}
+                <div class="table-wrapper">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Customer</th>
+                                <th>Room / Pkg</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for booking in recent_bookings %}
+                            <tr>
+                                <td class="text-mono">
+                                    <a href="{{ url_for('booking_detail', booking_id=booking.id) }}" style="font-weight: 600; color: var(--primary); text-decoration: none;">
+                                        {{ booking.booking_id }}
+                                    </a>
+                                </td>
+                                <td>{{ booking.customer.name if booking.customer else 'Guest' }}</td>
+                                <td class="text-mono">
+                                    {% if booking.booking_category == 'custom' %}
+                                        {{ booking|attr('custom_title') or 'Custom' }}
+                                    {% elif booking.room %}
+                                        {{ booking.room.room_number }}
+                                    {% else %}
+                                        Custom
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <span class="badge badge-{{ 'info' if booking.status == 'checked_in' else 'success' if booking.status == 'checked_out' else 'danger' }}">
+                                        {{ booking.status|replace('_', ' ')|title }}
+                                    </span>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="empty-state">
+                    <i class="fas fa-calendar-times"></i>
+                    <h3>No Recent Bookings</h3>
+                    <p>New bookings will appear here</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        
+        <div class="card">
+            <div class="card-header">
+                <h3 class="card-title">Room Summary</h3>
+            </div>
+            <div class="card-body">
+                <div class="summary-list">
+                    <div class="summary-row">
+                        <span style="color: var(--gray-600); font-weight: 500;">Total Rooms</span>
+                        <strong style="color: var(--primary);" class="text-mono">{{ rooms|length }}</strong>
+                    </div>
+                    <div class="summary-row">
+                        <span style="color: var(--gray-600); font-weight: 500;">Occupied</span>
+                        <strong style="color: var(--danger);" class="text-mono">{{ rooms|selectattr("status", "equalto", "occupied")|list|length }}</strong>
+                    </div>
+                    <div class="summary-row">
+                        <span style="color: var(--gray-600); font-weight: 500;">Available</span>
+                        <strong style="color: var(--success);" class="text-mono">{{ rooms|selectattr("status", "equalto", "available")|list|length }}</strong>
+                    </div>
+                    <div class="summary-row">
+                        <span style="color: var(--gray-600); font-weight: 500;">Cleaning</span>
+                        <strong style="color: var(--warning);" class="text-mono">{{ rooms|selectattr("status", "equalto", "cleaning")|list|length }}</strong>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

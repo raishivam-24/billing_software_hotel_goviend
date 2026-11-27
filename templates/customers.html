@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+
+{% block title %}Customers - {{ hotel.name }}{% endblock %}
+{% block page_title %}Customer Management{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title">All Customers ({{ customers|length }})</h3>
+        <a href="{{ url_for('new_customer') }}" class="btn btn-primary">
+            <i class="fas fa-plus"></i> Add Customer
+        </a>
+    </div>
+    <div class="card-body">
+        <form method="GET" class="search-bar">
+            <div class="search-input">
+                <i class="fas fa-search"></i>
+                <input type="text" name="search" placeholder="Search by name, phone, or email..." value="{{ search or '' }}">
+            </div>
+            <button type="submit" class="btn btn-outline">
+                <i class="fas fa-search"></i> Search
+            </button>
+            {% if search %}
+            <a href="{{ url_for('customers') }}" class="btn btn-outline">
+                <i class="fas fa-times"></i> Clear
+            </a>
+            {% endif %}
+        </form>
+        
+        {% if customers %}
+        <div class="table-wrapper">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Phone</th>
+                        <th>Email</th>
+                        <th>ID Proof</th>
+                        <th>Total Stays</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for customer in customers %}
+                    <tr>
+                        <td>
+                            <strong>{{ customer.name }}</strong>
+                            {% if customer.company_name %}
+                            <br><small style="color: var(--gray-500);">{{ customer.company_name }}</small>
+                            {% endif %}
+                        </td>
+                        <td class="text-mono">{{ customer.phone }}</td>
+                        <td>{{ customer.email or '-' }}</td>
+                        <td>
+                            {% if customer.id_proof_type %}
+                            <span class="badge badge-info">{{ customer.id_proof_type|upper }}</span>
+                            <span class="text-mono" style="font-size: 11px;">{{ customer.id_proof_number }}</span>
+                            {% else %}
+                            -
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span class="badge badge-{{ 'warning' if customer.total_stays > 3 else 'primary' }}">
+                                {{ customer.total_stays }}
+                            </span>
+                        </td>
+                        <td>
+                            <a href="{{ url_for('customer_detail', customer_id=customer.id) }}" class="btn btn-sm btn-outline">
+                                <i class="fas fa-eye"></i>
+                            </a>
+                            <a href="{{ url_for('edit_customer', customer_id=customer.id) }}" class="btn btn-sm btn-primary">
+                                <i class="fas fa-edit"></i>
+                            </a>
+                            <a href="{{ url_for('new_booking') }}?customer={{ customer.id }}" class="btn btn-sm btn-success">
+                                <i class="fas fa-calendar-plus"></i>
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <i class="fas fa-users"></i>
+            <h3>No Customers Found</h3>
+            <p>{% if search %}No customers match your search criteria.{% else %}Add your first customer to get started.{% endif %}</p>
+            {% if not search %}
+            <a href="{{ url_for('new_customer') }}" class="btn btn-primary" style="margin-top: 15px;">
+                <i class="fas fa-plus"></i> Add Customer
+            </a>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

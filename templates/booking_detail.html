@@ -1,0 +1,350 @@
+{% extends "base.html" %}
+
+{% block title %}{{ booking.booking_id }} - {{ hotel.name }}{% endblock %}
+{% block page_title %}{{ booking.booking_id }}{% endblock %}
+
+{% block extra_css %}
+<style>
+.detail-layout {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 24px;
+    align-items: start;
+}
+.detail-split {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+}
+@media (max-width: 992px) {
+    .detail-layout { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+    .detail-split { grid-template-columns: 1fr; gap: 16px; }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+{% set custom_title_val = booking|attr('custom_title') or 'Custom Booking' %}
+{% set custom_rate_val = (booking|attr('custom_rate') or 0)|float %}
+{% set is_no_gst = (booking.gst_mode == 'no_gst') %}
+{% set pending_val = (booking.pending_amount or 0)|float %}
+
+<div class="detail-layout">
+    <div>
+        <div class="card">
+            <div class="card-header">
+                <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                    <h3 class="card-title">Booking Details</h3>
+                    {% if booking.booking_category == 'custom' %}
+                    <span class="badge badge-warning"><i class="fas fa-star"></i> Custom Booking</span>
+                    {% else %}
+                    <span class="badge badge-primary">Normal Booking</span>
+                    {% endif %}
+                </div>
+                <div style="display: flex; gap: 8px;">
+                    {% if booking.status == 'checked_in' %}
+                    <a href="{{ url_for('edit_booking', booking_id=booking.id) }}" class="btn btn-sm btn-warning">
+                        <i class="fas fa-edit"></i> Edit
+                    </a>
+                    {% endif %}
+                    <a href="{{ url_for('bookings') }}" class="btn btn-sm btn-outline">
+                        <i class="fas fa-arrow-left"></i> Back
+                    </a>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="detail-split">
+                    <div>
+                        <h4 style="color: var(--gray-500); font-size: 12px; text-transform: uppercase; margin-bottom: 10px;">Booking Information</h4>
+                        <p><strong>Booking ID:</strong> <span class="text-mono">{{ booking.booking_id }}</span></p>
+                        <p><strong>Status:</strong> 
+                            <span class="badge badge-{{ 'info' if booking.status == 'checked_in' else 'success' if booking.status == 'checked_out' else 'danger' }}">
+                                {{ booking.status|replace('_', ' ')|title }}
+                            </span>
+                        </p>
+                        <p><strong>Payment:</strong>
+                            {% if pending_val > 0 %}
+                            <span class="badge badge-warning text-mono">Due: Rs. {{ "%.2f"|format(pending_val) }}</span>
+                            {% else %}
+                            <span class="badge badge-success"><i class="fas fa-check"></i> Paid in Full</span>
+                            {% endif %}
+                        </p>
+                        <p><strong>Purpose of Visit:</strong> {{ booking.purpose_of_visit or '-' }}</p>
+                        <p><strong>Check-in:</strong> {{ booking.check_in.strftime('%d %b %Y, %I:%M %p') }}</p>
+                        {% if booking.actual_check_in %}
+                        <p><strong>Actual Check-in:</strong> {{ booking.actual_check_in.strftime('%d %b %Y, %I:%M %p') }}</p>
+                        {% endif %}
+                        <p><strong>Check-out:</strong> {{ booking.check_out.strftime('%d %b %Y, %I:%M %p') }}</p>
+                        <p><strong>Duration:</strong> {{ booking.stay_duration }} Night(s)/Day(s)</p>
+                        {% if booking.actual_check_out %}
+                        <p><strong>Actual Check-out:</strong> {{ booking.actual_check_out.strftime('%d %b %Y, %I:%M %p') }}</p>
+                        {% endif %}
+                    </div>
+                    
+                    <div>
+                        <h4 style="color: var(--gray-500); font-size: 12px; text-transform: uppercase; margin-bottom: 10px;">Customer Information</h4>
+                        <p><strong>Name:</strong> {{ booking.customer.name if booking.customer else 'N/A' }}</p>
+                        <p><strong>Phone:</strong> {{ booking.customer.phone if booking.customer else 'N/A' }}</p>
+                        <p><strong>Guests:</strong> {{ booking.number_of_persons or 1 }}</p>
+                        {% if booking.customer and booking.customer.email %}
+                        <p><strong>Email:</strong> {{ booking.customer.email }}</p>
+                        {% endif %}
+                        {% if booking.customer %}
+                        <p><a href="{{ url_for('customer_detail', customer_id=booking.customer.id) }}" class="btn btn-sm btn-outline" style="margin-top: 6px;">
+                            <i class="fas fa-user"></i> View Profile
+                        </a></p>
+                        {% endif %}
+                    </div>
+                </div>
+                
+                <hr style="margin: 22px 0; border-color: var(--gray-200);">
+                
+                <h4 style="margin-bottom: 12px;">
+                    {{ 'Custom Package Information' if booking.booking_category == 'custom' else 'Room Information' }}
+                </h4>
+                <div style="background: var(--gray-50); padding: 16px; border-radius: var(--border-radius); border: 1px solid var(--gray-200);">
+                    {% if booking.booking_category == 'custom' %}
+                    <div style="display: flex; align-items: center; gap: 16px;">
+                        <div style="width: 48px; height: 48px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); display: flex; align-items: center; justify-content: center; font-size: 20px;">
+                            <i class="fas fa-star"></i>
+                        </div>
+                        <div>
+                            <p style="margin: 0; font-size: 16px;"><strong>{{ custom_title_val }}</strong></p>
+                            <p style="margin: 4px 0 0; color: var(--gray-600);" class="text-mono">Rate: Rs. {{ "%.2f"|format(custom_rate_val) }} / day</p>
+                        </div>
+                    </div>
+                    {% elif booking.room %}
+                    <div style="display: flex; align-items: center; gap: 20px;">
+                        <div>
+                            <span style="font-size: 30px; font-weight: 700; color: var(--primary);" class="text-mono">{{ booking.room.room_number }}</span>
+                        </div>
+                        <div>
+                            <p style="margin: 0;"><strong>{{ booking.room.room_type|title }}</strong></p>
+                            <p style="margin: 4px 0 0; color: var(--gray-500);">Floor {{ booking.room.floor }}</p>
+                            <p style="margin: 4px 0 0;" class="text-mono">Rs. {{ "%.2f"|format(booking.room.price_per_night|float) }}/night</p>
+                        </div>
+                    </div>
+                    {% elif booking.booking_category == 'wedding' %}
+                    <p style="margin: 0;"><strong>Package:</strong> {{ booking.wedding_package|replace('_', ' ')|title if booking.wedding_package else 'Custom Package' }}</p>
+                    {% else %}
+                    <p style="color: var(--gray-500); margin: 0;">Room details not assigned</p>
+                    {% endif %}
+                </div>
+                
+                {% if booking.notes %}
+                <hr style="margin: 22px 0; border-color: var(--gray-200);">
+                <h4 style="margin-bottom: 8px;">Notes</h4>
+                <p style="color: var(--gray-600); margin: 0;">{{ booking.notes }}</p>
+                {% endif %}
+            </div>
+        </div>
+        
+        {% if booking.status == 'checked_in' %}
+        <div class="card">
+            <div class="card-header">
+                <h3 class="card-title">Extra Charges</h3>
+            </div>
+            <div class="card-body">
+                {% if booking.extra_charges_list %}
+                <div class="table-wrapper">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Type</th>
+                                <th>Description</th>
+                                <th>Qty</th>
+                                <th>Amount</th>
+                                <th>Added</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for charge in booking.extra_charges_list %}
+                            <tr>
+                                <td>
+                                    <span class="badge badge-warning">
+                                        {{ charge.charge_type|replace('_', ' ')|title }}
+                                    </span>
+                                </td>
+                                <td>{{ charge.description or '-' }}</td>
+                                <td>{{ charge.quantity }}</td>
+                                <td class="text-mono">Rs. {{ "%.2f"|format(charge.amount|float) }}</td>
+                                <td>{{ charge.created_at.strftime('%d %b %Y') }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <p style="color: var(--gray-500); text-align: center; padding: 18px; margin: 0;">No extra charges added</p>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+        
+        {% if booking.invoice %}
+        <div class="card">
+            <div class="card-header">
+                <h3 class="card-title">{{ 'Bill of Supply' if is_no_gst else 'Tax Invoice' }}</h3>
+            </div>
+            <div class="card-body">
+                <div style="text-align: center; padding: 16px;">
+                    <p><strong>Invoice Number:</strong> <span class="text-mono">{{ booking.invoice.invoice_number }}</span></p>
+                    <p><strong>Generated:</strong> {{ booking.invoice.generated_at.strftime('%d %b %Y, %I:%M %p') }}</p>
+                    <div style="margin-top: 15px; display: flex; justify-content: center; gap: 10px; flex-wrap: wrap;">
+                        <a href="{{ url_for('invoice_detail', invoice_id=booking.invoice.id) }}" class="btn btn-primary">
+                            <i class="fas fa-eye"></i> View Invoice
+                        </a>
+                        <a href="{{ url_for('download_invoice', invoice_id=booking.invoice.id) }}" class="btn btn-success">
+                            <i class="fas fa-download"></i> Download PDF
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+    
+    <div>
+        <div class="card">
+            <div class="card-header">
+                <h3 class="card-title">Bill Summary</h3>
+                {% if is_no_gst %}
+                <span class="badge badge-info">No GST</span>
+                {% elif booking.gst_mode == 'include' %}
+                <span class="badge badge-success">Incl. GST</span>
+                {% else %}
+                <span class="badge badge-warning">+ GST</span>
+                {% endif %}
+            </div>
+            <div class="card-body">
+                <table style="width: 100%; font-size: 13.5px;">
+                    <tr>
+                        <td style="padding: 8px 0;">
+                            {{ custom_title_val if booking.booking_category == 'custom' else 'Room Charge' }} ({{ booking.stay_duration }}d)
+                        </td>
+                        <td style="text-align: right;" class="text-mono">Rs. {{ "%.2f"|format(booking.room_charge|float) }}</td>
+                    </tr>
+                    {% if booking.extra_person_charges and booking.extra_person_charges|float > 0 %}
+                    <tr style="color: var(--warning);">
+                        <td style="padding: 8px 0;">Extra Person Charges</td>
+                        <td style="text-align: right;" class="text-mono">Rs. {{ "%.2f"|format(booking.extra_person_charges|float) }}</td>
+                    </tr>
+                    {% endif %}
+                    {% if booking.extra_charges and booking.extra_charges|float > 0 %}
+                    <tr>
+                        <td style="padding: 8px 0;">Extra Charges</td>
+                        <td style="text-align: right;" class="text-mono">Rs. {{ "%.2f"|format(booking.extra_charges|float) }}</td>
+                    </tr>
+                    {% endif %}
+                    {% if booking.discount and booking.discount|float > 0 %}
+                    <tr>
+                        <td style="padding: 8px 0;">Discount</td>
+                        <td style="text-align: right; color: var(--success);" class="text-mono">- Rs. {{ "%.2f"|format(booking.discount|float) }}</td>
+                    </tr>
+                    {% endif %}
+                    <tr style="border-top: 2px solid var(--gray-200);">
+                        <td style="padding: 8px 0; font-weight: 600;">Subtotal</td>
+                        <td style="text-align: right; font-weight: 600;" class="text-mono">Rs. {{ "%.2f"|format(booking.subtotal|float) }}</td>
+                    </tr>
+                    {% if not is_no_gst and booking.gst_amount and booking.gst_amount|float > 0 %}
+                        {% if booking.gst_mode == 'include' %}
+                        <tr style="color: var(--gray-500); font-size: 12px;">
+                            <td style="padding: 6px 0;">(Incl.) CGST</td>
+                            <td style="text-align: right;" class="text-mono">Rs. {{ "%.2f"|format(booking.gst_amount|float / 2) }}</td>
+                        </tr>
+                        <tr style="color: var(--gray-500); font-size: 12px;">
+                            <td style="padding: 6px 0;">(Incl.) SGST</td>
+                            <td style="text-align: right;" class="text-mono">Rs. {{ "%.2f"|format(booking.gst_amount|float / 2) }}</td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td style="padding: 6px 0;">CGST ({{ "%.1f"|format(booking.gst_rate|float / 2) }}%)</td>
+                            <td style="text-align: right;" class="text-mono">Rs. {{ "%.2f"|format(booking.gst_amount|float / 2) }}</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 6px 0;">SGST ({{ "%.1f"|format(booking.gst_rate|float / 2) }}%)</td>
+                            <td style="text-align: right;" class="text-mono">Rs. {{ "%.2f"|format(booking.gst_amount|float / 2) }}</td>
+                        </tr>
+                        {% endif %}
+                    {% else %}
+                    <tr style="color: var(--gray-500); font-size: 12.5px;">
+                        <td style="padding: 6px 0;">GST (Excluded)</td>
+                        <td style="text-align: right;" class="text-mono">Rs. 0.00</td>
+                    </tr>
+                    {% endif %}
+                    <tr style="border-top: 2px solid var(--primary); background: var(--gray-50);">
+                        <td style="padding: 11px 8px; font-weight: 700; font-size: 15.5px;">Total Amount</td>
+                        <td style="text-align: right; padding: 11px 8px; font-weight: 700; font-size: 15.5px; color: var(--primary);" class="text-mono">Rs. {{ "%.2f"|format(booking.total_amount|float) }}</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 8px 0; color: var(--success);">Total Paid</td>
+                        <td style="text-align: right; color: var(--success);" class="text-mono">Rs. {{ "%.2f"|format((booking.advance_amount or 0)|float) }}</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 8px 0; font-weight: 700;">Balance Due</td>
+                        <td style="text-align: right; font-weight: 700; color: {{ 'var(--danger)' if pending_val > 0 else 'var(--success)' }};" class="text-mono">Rs. {{ "%.2f"|format(pending_val) }}</td>
+                    </tr>
+                </table>
+                
+                {% if booking.status == 'checked_in' %}
+                <div style="margin-top: 18px;">
+                    <a href="{{ url_for('checkout', booking_id=booking.id) }}" class="btn btn-success btn-lg" style="width: 100%;">
+                        <i class="fas fa-sign-out-alt"></i> Process Check-out
+                    </a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        
+        <div class="card">
+            <div class="card-header">
+                <h3 class="card-title">Payment History</h3>
+            </div>
+            <div class="card-body" style="padding: 0;">
+                {% if booking.payments %}
+                <div class="table-wrapper">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Amount</th>
+                                <th>Method</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for payment in booking.payments %}
+                            <tr>
+                                <td>{{ payment.created_at.strftime('%d %b %Y') }}</td>
+                                <td class="text-mono">Rs. {{ "%.2f"|format(payment.amount|float) }}</td>
+                                <td>
+                                    <span class="badge badge-{{ 'info' if payment.payment_method == 'upi' else 'primary' if payment.payment_method == 'card' else 'success' }}">
+                                        {{ payment.payment_method|upper }}
+                                    </span>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <p style="color: var(--gray-500); text-align: center; padding: 18px; margin: 0;">No payments recorded</p>
+                {% endif %}
+            </div>
+        </div>
+        
+        <div class="card">
+            <div class="card-header">
+                <h3 class="card-title">Staff Info</h3>
+            </div>
+            <div class="card-body">
+                <p style="margin: 0 0 6px;"><strong>Checked In By:</strong> {{ booking.checked_in_staff.name if booking.checked_in_staff else 'N/A' }}</p>
+                {% if booking.checked_out_staff %}
+                <p style="margin: 0;"><strong>Checked Out By:</strong> {{ booking.checked_out_staff.name }}</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

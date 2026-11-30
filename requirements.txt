@@ -11,3 +11,4 @@ Pillow
 Werkzeug
 email-validator
 psycopg2-binary
+psycopg[binary]

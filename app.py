@@ -2324,6 +2324,38 @@ def init_db():
         print("Database initialized!")
 
 
+def migrate_postgres_schema():
+    """Safely adds newer columns to existing PostgreSQL tables on Neon if missing."""
+    from sqlalchemy import text
+    alter_statements = [
+        "ALTER TABLE bookings ALTER COLUMN room_id DROP NOT NULL;",
+        "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS booking_category VARCHAR(20) DEFAULT 'normal';",
+        "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS wedding_package VARCHAR(50);",
+        "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS custom_title VARCHAR(150);",
+        "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS custom_rate NUMERIC(10, 2) DEFAULT 0;",
+        "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS billing_name VARCHAR(200);",
+        "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS company_gst VARCHAR(20);",
+        "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS company_address TEXT;",
+        "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS number_of_persons INTEGER DEFAULT 1;",
+        "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS gst_mode VARCHAR(20) DEFAULT 'no_gst';",
+        "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS extra_person_charges NUMERIC(10, 3) DEFAULT 0;",
+        "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS bill_payer_type VARCHAR(20) DEFAULT 'guest';",
+        "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS payer_name VARCHAR(200);",
+        "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS payer_phone VARCHAR(20);",
+        "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS payer_address TEXT;",
+        "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS purpose_of_visit VARCHAR(50);",
+        "ALTER TABLE customers ADD COLUMN IF NOT EXISTS age INTEGER;",
+        "ALTER TABLE extra_charges ADD COLUMN IF NOT EXISTS quantity INTEGER DEFAULT 1;",
+        "ALTER TABLE accompanying_persons ADD COLUMN IF NOT EXISTS booking_id INTEGER;"
+    ]
+    for stmt in alter_statements:
+        try:
+            with db.engine.begin() as conn:
+                conn.execute(text(stmt))
+        except Exception as e:
+            print(f"Postgres schema notice ({stmt}): {e}")
+
+
 def migrate_database():
     from sqlalchemy import text
     try:
@@ -2471,16 +2503,19 @@ def migrate_database():
             pass
         print(f"Migration error: {e}")
 
+
 with app.app_context():
     try:
         if 'sqlite' in str(db.engine.url):
             migrate_database()
-        init_db()
+            init_db()
+        else:
+            db.create_all()
+            migrate_postgres_schema()
+            init_db()
     except Exception as e:
         print(f"Startup DB init warning: {e}")
 
+
 if __name__ == '__main__':
-    with app.app_context():
-        migrate_database()
-        init_db()
     app.run(debug=True, host='0.0.0.0', port=5000)

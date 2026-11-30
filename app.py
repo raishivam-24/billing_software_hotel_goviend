@@ -474,17 +474,19 @@ def calculate_extra_person_charge(room_type, total_persons, stay_duration):
     per_head_charge = Decimal(str(Settings.get('extra_person_charge', '300')))
     extra_charge = extra_persons * per_head_charge * stay_duration
     return float(extra_charge), extra_persons
-
-
 def log_activity(action, details=None):
-    log = ActivityLog(
-        staff_id=current_user.id if current_user.is_authenticated else None,
-        action=action,
-        details=details,
-        ip_address=request.remote_addr
-    )
-    db.session.add(log)
-    db.session.commit()
+    try:
+        log = ActivityLog(
+            staff_id=current_user.id if current_user.is_authenticated else None,
+            action=action,
+            details=details,
+            ip_address=request.remote_addr
+        )
+        db.session.add(log)
+        db.session.commit()
+    except Exception as e:
+        db.session.rollback()
+        print(f"Activity log skipped: {e}")
 
 
 def allowed_file(filename):
@@ -2469,6 +2471,13 @@ def migrate_database():
             pass
         print(f"Migration error: {e}")
 
+with app.app_context():
+    try:
+        if 'sqlite' in str(db.engine.url):
+            migrate_database()
+        init_db()
+    except Exception as e:
+        print(f"Startup DB init warning: {e}")
 
 if __name__ == '__main__':
     with app.app_context():

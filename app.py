@@ -518,7 +518,6 @@ def create_pdf_invoice(invoice, booking, customer, room):
     hotel_name = Settings.get('hotel_name', 'HOTEL SHRI GOVIND')
     hotel_address = Settings.get('hotel_address', '')
     hotel_phone = Settings.get('hotel_phone', '')
-    hotel_email = Settings.get('hotel_email', '')
     hotel_gst = Settings.get('hotel_gst', '')
     hotel_owner = Settings.get('hotel_owner', 'Akshay Shukla')
     guest_name = customer.name if customer else 'Guest'
@@ -539,12 +538,12 @@ def create_pdf_invoice(invoice, booking, customer, room):
         fontSize=9, leading=12, spaceAfter=6
     )
     hotel_style = ParagraphStyle(
-        'BillHotel', parent=normal, fontName='Helvetica-Bold',
-        fontSize=17, leading=20
+        'BillHotel', parent=normal, fontName='Times-Bold',
+        fontSize=18, leading=21
     )
     invoice_style = ParagraphStyle(
-        'BillTitle', parent=normal, fontName='Helvetica-Bold',
-        fontSize=25, leading=28, alignment=TA_RIGHT
+        'BillTitle', parent=normal, fontName='Times-Bold',
+        fontSize=26, leading=29, alignment=TA_RIGHT
     )
     right_small = ParagraphStyle(
         'BillRightSmall', parent=small, alignment=TA_RIGHT
@@ -566,8 +565,6 @@ def create_pdf_invoice(invoice, booking, customer, room):
         Paragraph(safe(hotel_address), normal),
         Paragraph('Phone: ' + safe(hotel_phone), normal)
     ]
-    if hotel_email:
-        hotel_details.append(Paragraph('Email: ' + safe(hotel_email), normal))
     if hotel_gst and not is_no_gst:
         hotel_details.append(Paragraph('GSTIN: ' + safe(hotel_gst), normal))
 

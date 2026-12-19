@@ -5,37 +5,72 @@
 
 {% block extra_css %}
 <style>
-.invoice-signatures {
-    display: flex;
-    justify-content: space-between;
-    margin-top: 40px;
-    padding-top: 20px;
-    gap: 20px;
-    flex-wrap: wrap;
+.invoice-box {
+    background: #fff; color: #111; width: 100%; max-width: 820px;
+    margin: 0 auto; padding: 28px 32px; border-radius: 0;
+    box-shadow: none; font-family: Arial, Helvetica, sans-serif;
 }
-.sig-box {
-    text-align: center;
-    min-width: 180px;
+.invoice-header {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start; gap: 22px; padding-bottom: 18px;
+    margin-bottom: 22px; border-bottom: 3px solid #111;
 }
-.sig-line {
-    height: 55px;
-    width: 200px;
-    border-bottom: 1px solid var(--gray-400);
-    margin: 0 auto;
+.invoice-logo { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.invoice-logo img { width: 92px; height: 82px; object-fit: contain; flex: 0 0 auto; }
+.invoice-logo h2 { font-family: Georgia, serif; font-size: 25px; line-height: 1.15; margin: 0 0 5px; color: #111; }
+.invoice-logo p { font-size: 13px; line-height: 1.5; margin: 2px 0; color: #222; }
+.invoice-title { display: flex; align-items: flex-start; justify-content: flex-end; gap: 14px; text-align: right; }
+.invoice-title h1 { font-family: Georgia, serif; font-size: 32px; line-height: 1.1; margin: 0 0 12px; color: #111; }
+.invoice-title .invoice-meta p { font-size: 14px; margin: 5px 0; color: #111; }
+.invoice-title img { width: 76px; height: 76px; object-fit: contain; }
+.invoice-info { display: grid; grid-template-columns: 1.05fr 1.15fr 1.35fr; gap: 22px; margin: 0 0 34px; }
+.invoice-section h4 { font-family: Georgia, serif; text-transform: uppercase; font-size: 13px; letter-spacing: .35px; margin: 0 0 10px; color: #111; }
+.invoice-section p { font-size: 13px; line-height: 1.55; margin: 3px 0; color: #111; overflow-wrap: anywhere; }
+.invoice-table { width: 100%; border-collapse: collapse; margin: 0 0 24px; }
+.invoice-table th { font-size: 12px; text-transform: uppercase; color: #111 !important; border-top: 0; border-bottom: 2px solid #111; padding: 11px 8px; text-align: left; white-space: nowrap; }
+.invoice-table td { padding: 12px 8px; border-bottom: 1px solid #999; font-size: 13px; color: #111 !important; vertical-align: top; }
+.invoice-table th:first-child, .invoice-table td:first-child { width: 38px; }
+.invoice-table .text-mono { font-family: Arial, Helvetica, sans-serif; white-space: nowrap; }
+.invoice-totals { width: 340px; max-width: 100%; margin: 28px 0 0 auto; }
+.invoice-totals table { width: 100%; border-collapse: collapse; }
+.invoice-totals td { padding: 7px 0; font-size: 13px; color: #111; }
+.invoice-totals tr:last-child td { border-top: 2px solid #111; padding-top: 12px; font-size: 16px; }
+.invoice-footer { text-align: center; padding: 28px 0 0; margin-top: 24px; border-top: 0; color: #222; font-size: 13px; }
+.invoice-footer p { margin: 7px 0; }
+.invoice-signatures { display: flex; justify-content: space-between; align-items: flex-end; gap: 30px; margin-top: 72px; padding: 0 8px 12px; }
+.sig-box { text-align: center; width: 42%; min-width: 180px; color: #111; }
+.sig-line { height: 52px; width: 100%; border-bottom: 1px dashed #333; margin: 0 auto; }
+.invoice-actions { text-align: center; margin-top: 30px; display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
+@page { size: A4; margin: 12mm; }
+@media (max-width: 700px) {
+    .invoice-box { padding: 18px 14px; }
+    .invoice-header { grid-template-columns: 1fr; gap: 16px; }
+    .invoice-title { justify-content: space-between; text-align: left; }
+    .invoice-info { grid-template-columns: 1fr 1fr; gap: 18px; }
+    .invoice-section:last-child { grid-column: 1 / -1; }
+    .table-wrapper { overflow-x: auto; }
+    .invoice-table { min-width: 620px; }
+    .invoice-signatures { margin-top: 45px; }
 }
-.invoice-actions {
-    text-align: center;
-    margin-top: 30px;
-    display: flex;
-    justify-content: center;
-    gap: 12px;
-    flex-wrap: wrap;
+@media (max-width: 440px) {
+    .invoice-info { grid-template-columns: 1fr; }
+    .invoice-section:last-child { grid-column: auto; }
+    .invoice-logo img { width: 68px; height: 68px; }
+    .invoice-logo h2 { font-size: 20px; }
+    .invoice-title h1 { font-size: 27px; }
+    .invoice-signatures { flex-direction: column; align-items: stretch; gap: 32px; }
+    .sig-box { width: 100%; }
 }
-@media (max-width: 640px) {
-    .invoice-signatures {
-        flex-direction: column;
-        align-items: center;
-    }
+@media print {
+    html, body { background: #fff !important; }
+    .sidebar, .sidebar-backdrop, .top-nav, .btn, .no-print { display: none !important; }
+    .main-content { margin: 0 !important; padding: 0 !important; width: 100% !important; }
+    .content-area { padding: 0 !important; margin: 0 !important; }
+    .invoice-box { width: 100%; max-width: none; padding: 0; margin: 0; box-shadow: none; }
+    .invoice-header { break-inside: avoid; }
+    .invoice-info, .invoice-table, .invoice-totals, .invoice-signatures { break-inside: avoid; }
+    .invoice-info { display: grid !important; grid-template-columns: 1.05fr 1.15fr 1.35fr !important; }
+    .invoice-table { min-width: 0 !important; }
 }
 </style>
 {% endblock %}
@@ -123,70 +158,84 @@
     {% endif %}
     
     <div class="table-wrapper">
+        {% set row_no = namespace(value=0) %}
         <table class="invoice-table">
             <thead>
                 <tr>
-                    <th><strong>Description</strong></th>
-                    <th style="text-align: center;"><strong>Qty</strong></th>
-                    <th style="text-align: right;"><strong>Rate</strong></th>
-                    <th style="text-align: right;"><strong>Amount</strong></th>
+                    <th>S.No</th>
+                    <th>Description</th>
+                    <th style="text-align:center;">Nights/Qty</th>
+                    <th style="text-align:right;">Amount</th>
+                    <th style="text-align:right;">Discount</th>
+                    <th style="text-align:right;">Total</th>
                 </tr>
             </thead>
             <tbody>
                 {% if booking.booking_category == 'custom' %}
+                {% set row_no.value = row_no.value + 1 %}
                 <tr>
-                    <td><strong>{{ custom_title_val }}</strong></td>
-                    <td style="text-align: center;"><strong>{{ booking.stay_duration }}</strong></td>
-                    <td style="text-align: right;" class="text-mono"><strong>Rs. {{ "%.2f"|format(custom_rate_val) }}</strong></td>
-                    <td style="text-align: right;" class="text-mono"><strong>Rs. {{ "%.2f"|format(booking.stay_duration * custom_rate_val) }}</strong></td>
+                    <td>{{ row_no.value }}</td><td><strong>{{ custom_title_val }}</strong></td>
+                    <td style="text-align:center;">{{ booking.stay_duration }}</td>
+                    <td style="text-align:right;" class="text-mono">Rs. {{ "%.2f"|format(custom_rate_val * booking.stay_duration) }}</td>
+                    <td style="text-align:right;">-</td>
+                    <td style="text-align:right;" class="text-mono">Rs. {{ "%.2f"|format(custom_rate_val * booking.stay_duration) }}</td>
                 </tr>
                 {% elif booking.booking_category == 'wedding' %}
                 {% set pkg_rate = 15000 if booking.wedding_package == 'all_9_ac' else 17000 %}
+                {% set row_no.value = row_no.value + 1 %}
                 <tr>
-                    <td><strong>{{ booking.wedding_package|replace('_', ' ')|title if booking.wedding_package else 'Custom Package' }}</strong></td>
-                    <td style="text-align: center;"><strong>{{ booking.stay_duration }}</strong></td>
-                    <td style="text-align: right;" class="text-mono"><strong>Rs. {{ "%.2f"|format(pkg_rate) }}</strong></td>
-                    <td style="text-align: right;" class="text-mono"><strong>Rs. {{ "%.2f"|format(booking.stay_duration * pkg_rate) }}</strong></td>
+                    <td>{{ row_no.value }}</td><td><strong>{{ booking.wedding_package|replace('_', ' ')|title if booking.wedding_package else 'Custom Package' }}</strong></td>
+                    <td style="text-align:center;">{{ booking.stay_duration }}</td>
+                    <td style="text-align:right;" class="text-mono">Rs. {{ "%.2f"|format(booking.stay_duration * pkg_rate) }}</td>
+                    <td style="text-align:right;">-</td>
+                    <td style="text-align:right;" class="text-mono">Rs. {{ "%.2f"|format(booking.stay_duration * pkg_rate) }}</td>
                 </tr>
                 {% elif room %}
+                {% set row_no.value = row_no.value + 1 %}
                 <tr>
-                    <td><strong>Room Charge ({{ room.room_number }} - {{ room.room_type|title }})</strong></td>
-                    <td style="text-align: center;"><strong>{{ booking.stay_duration }}</strong></td>
-                    <td style="text-align: right;" class="text-mono"><strong>Rs. {{ "%.2f"|format(room.price_per_night|float) }}</strong></td>
-                    <td style="text-align: right;" class="text-mono"><strong>Rs. {{ "%.2f"|format(booking.stay_duration * (room.price_per_night|float)) }}</strong></td>
+                    <td>{{ row_no.value }}</td><td><strong>Room Charge ({{ room.room_number }})</strong></td>
+                    <td style="text-align:center;">{{ booking.stay_duration }}</td>
+                    <td style="text-align:right;" class="text-mono">Rs. {{ "%.2f"|format(booking.stay_duration * (room.price_per_night|float)) }}</td>
+                    <td style="text-align:right;">-</td>
+                    <td style="text-align:right;" class="text-mono">Rs. {{ "%.2f"|format(booking.stay_duration * (room.price_per_night|float)) }}</td>
                 </tr>
                 {% endif %}
 
                 {% if booking.extra_person_charges and booking.extra_person_charges|float > 0 %}
+                {% set row_no.value = row_no.value + 1 %}
                 <tr>
-                    <td><strong>Extra Person Charges</strong></td>
-                    <td style="text-align: center;"><strong>-</strong></td>
-                    <td style="text-align: right;" class="text-mono"><strong>-</strong></td>
-                    <td style="text-align: right;" class="text-mono"><strong>Rs. {{ "%.2f"|format(booking.extra_person_charges|float) }}</strong></td>
+                    <td>{{ row_no.value }}</td><td><strong>Extra Person Charges</strong></td><td style="text-align:center;">1</td>
+                    <td style="text-align:right;" class="text-mono">Rs. {{ "%.2f"|format(booking.extra_person_charges|float) }}</td>
+                    <td style="text-align:right;">-</td>
+                    <td style="text-align:right;" class="text-mono">Rs. {{ "%.2f"|format(booking.extra_person_charges|float) }}</td>
                 </tr>
                 {% endif %}
 
                 {% for ec in booking.extra_charges_list %}
+                {% set row_no.value = row_no.value + 1 %}
                 <tr>
+                    <td>{{ row_no.value }}</td>
                     <td><strong>{{ ec.description if ec.description else ec.charge_type|replace('_', ' ')|title }}</strong></td>
-                    <td style="text-align: center;"><strong>{{ ec.quantity }}</strong></td>
-                    <td style="text-align: right;" class="text-mono"><strong>Rs. {{ "%.2f"|format((ec.amount|float) / (ec.quantity if ec.quantity > 0 else 1)) }}</strong></td>
-                    <td style="text-align: right;" class="text-mono"><strong>Rs. {{ "%.2f"|format(ec.amount|float) }}</strong></td>
+                    <td style="text-align:center;">{{ ec.quantity }}</td>
+                    <td style="text-align:right;" class="text-mono">Rs. {{ "%.2f"|format(ec.amount|float) }}</td>
+                    <td style="text-align:right;">-</td>
+                    <td style="text-align:right;" class="text-mono">Rs. {{ "%.2f"|format(ec.amount|float) }}</td>
                 </tr>
                 {% endfor %}
 
                 {% if booking.discount and booking.discount|float > 0 %}
+                {% set row_no.value = row_no.value + 1 %}
                 <tr>
-                    <td><strong>Discount</strong></td>
-                    <td></td>
-                    <td></td>
-                    <td style="text-align: right; color: var(--success);" class="text-mono"><strong>- Rs. {{ "%.2f"|format(booking.discount|float) }}</strong></td>
+                    <td>{{ row_no.value }}</td><td><strong>Discount</strong></td><td style="text-align:center;">-</td>
+                    <td style="text-align:right;">-</td>
+                    <td style="text-align:right;" class="text-mono">Rs. {{ "%.2f"|format(booking.discount|float) }}</td>
+                    <td style="text-align:right;" class="text-mono">- Rs. {{ "%.2f"|format(booking.discount|float) }}</td>
                 </tr>
                 {% endif %}
             </tbody>
         </table>
     </div>
-    
+
     <div class="invoice-totals">
         <table>
             <tr>

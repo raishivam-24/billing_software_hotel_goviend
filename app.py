@@ -645,7 +645,7 @@ def create_pdf_invoice(invoice, booking, customer, room):
         ('BOTTOMPADDING', (0, 0), (-1, -1), 2)
     ]))
     elements.append(info)
-    elements.append(Spacer(1, 30))
+    elements.append(Spacer(1, 48))
 
     # Six-column item table from the reference.
     duration = max(1, int(booking.stay_duration or 1))
@@ -739,7 +739,7 @@ def create_pdf_invoice(invoice, booking, customer, room):
         '<b>Terms:</b> Check-out time is 12:00 PM. Late checkout charges apply after that.',
         ParagraphStyle('BillTerms', parent=normal, alignment=TA_CENTER, fontSize=8.5, leading=11)
     ))
-    elements.append(Spacer(1, 56))
+    elements.append(Spacer(1, 78))
 
     # Signature lines are deliberately blank; do not fabricate a handwritten signature or stamp.
     signature = Table([

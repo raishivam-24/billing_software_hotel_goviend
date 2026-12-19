@@ -11,8 +11,8 @@
     box-shadow: none; font-family: Arial, Helvetica, sans-serif;
 }
 .invoice-header {
-    display: grid; grid-template-columns: minmax(0, 1fr) auto;
-    align-items: start; gap: 22px; padding-bottom: 18px;
+    display: grid !important; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr) !important;
+    align-items: start !important; gap: 16px !important; padding-bottom: 18px;
     margin-bottom: 22px; border-bottom: 3px solid #111;
 }
 .invoice-logo { display: flex; align-items: center; gap: 16px; min-width: 0; }
@@ -25,9 +25,9 @@
     align-items: start !important;
     justify-items: stretch !important;
     gap: 10px !important;
-    width: 310px !important;
-    max-width: 310px !important;
-    flex: 0 0 310px !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-width: 0 !important;
     text-align: right !important;
 }
 .invoice-title > div {
@@ -81,8 +81,9 @@
 @page { size: A4; margin: 12mm; }
 @media (max-width: 700px) {
     .invoice-box { padding: 18px 14px; }
-    .invoice-header { grid-template-columns: 1fr; gap: 16px; }
-    .invoice-title { grid-template-columns: minmax(0, 1fr) 62px !important; text-align: right !important; }
+    .invoice-header { grid-template-columns: minmax(0, 1fr) !important; gap: 14px !important; }
+    .invoice-logo { display: flex !important; width: 100% !important; }
+    .invoice-title { grid-template-columns: minmax(0, 1fr) 62px !important; width: 100% !important; }
     .invoice-info { grid-template-columns: 1fr 1fr; gap: 18px; }
     .invoice-section:last-child { grid-column: 1 / -1; }
     .table-wrapper { overflow-x: auto; }
@@ -110,7 +111,7 @@
         color: #111 !important; font-family: Arial, Helvetica, sans-serif !important;
     }
     .invoice-header {
-        display: grid !important; grid-template-columns: minmax(0, 1fr) auto !important;
+        display: grid !important; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr) !important;
         gap: 12px !important; align-items: start !important;
         margin-bottom: 18px !important; padding-bottom: 14px !important;
         border-bottom: 2px solid #111 !important; break-inside: avoid;
@@ -119,7 +120,12 @@
     .invoice-logo img { width: 76px !important; height: 70px !important; }
     .invoice-logo h2 { font-size: 23px !important; color: #111 !important; }
     .invoice-logo p { font-size: 11.5px !important; line-height: 1.45 !important; color: #111 !important; }
-    .invoice-title { display: flex !important; align-items: flex-start !important; gap: 10px !important; text-align: right !important; }
+    .invoice-title {
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr) 72px !important;
+        width: 100% !important; max-width: none !important; min-width: 0 !important;
+        align-items: start !important; gap: 8px !important; text-align: right !important;
+    }
     .invoice-title h1 { font-size: 25px !important; line-height: 1.12 !important; color: #111 !important; text-align: right !important; margin-bottom: 10px !important; }
     .invoice-title .invoice-meta p { font-size: 11.5px !important; color: #111 !important; text-align: right !important; margin: 4px 0 !important; }
     .invoice-title img { width: 72px !important; height: 72px !important; }
@@ -175,7 +181,7 @@
                 </p>
             </div>
         </div>
-        <div class="invoice-title" style="display: flex; align-items: flex-start; gap: 16px;">
+        <div class="invoice-title">
             <div>
                 <h1><strong>{{ 'BILL OF SUPPLY' if is_no_gst else 'TAX INVOICE' }}</strong></h1>
                 <div class="invoice-meta">

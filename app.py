@@ -571,7 +571,7 @@ def create_pdf_invoice(invoice, booking, customer, room):
     if hotel_gst and not is_no_gst:
         hotel_details.append(Paragraph('GSTIN: ' + safe(hotel_gst), normal))
 
-    title = 'BILL OF SUPPLY' if is_no_gst else 'INVOICE'
+    title = 'INVOICE'
     invoice_details = [
         Paragraph(title, invoice_style),
         Paragraph('<b>' + safe(invoice.invoice_number) + '</b>', right_small),

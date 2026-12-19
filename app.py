@@ -503,14 +503,16 @@ def admin_required(f):
 
 
 def create_pdf_invoice(invoice, booking, customer, room):
-    buffer = BytesIO()
-    doc = SimpleDocTemplate(buffer, pagesize=A4, rightMargin=30, leftMargin=30, topMargin=30, bottomMargin=30)
-    elements = []
+    """Build a print-ready hotel invoice matching the supplied physical invoice reference."""
+    from xml.sax.saxutils import escape
 
+    buffer = BytesIO()
+    doc = SimpleDocTemplate(
+        buffer, pagesize=A4, rightMargin=28, leftMargin=28,
+        topMargin=24, bottomMargin=24
+    )
+    elements = []
     styles = getSampleStyleSheet()
-    title_style = ParagraphStyle('Title', parent=styles['Heading1'], fontSize=22, textColor=colors.HexColor('#0f2544'), alignment=TA_CENTER)
-    address_style = ParagraphStyle('Address', parent=styles['Normal'], fontSize=10, textColor=colors.HexColor('#4a5568'), alignment=TA_CENTER)
-    normal_style = styles['Normal']
 
     is_no_gst = (booking.gst_mode == 'no_gst')
     hotel_name = Settings.get('hotel_name', 'HOTEL SHRI GOVIND')
@@ -519,209 +521,262 @@ def create_pdf_invoice(invoice, booking, customer, room):
     hotel_email = Settings.get('hotel_email', '')
     hotel_gst = Settings.get('hotel_gst', '')
     hotel_owner = Settings.get('hotel_owner', 'Akshay Shukla')
+    guest_name = customer.name if customer else 'Guest'
+    guest_phone = customer.phone if customer else '-'
 
-    elements.append(Paragraph(f'<b>{hotel_name.upper()}</b>', title_style))
-    elements.append(Spacer(1, 4))
-    elements.append(Paragraph(hotel_address, address_style))
-    elements.append(Spacer(1, 4))
-    contact_line = f'Phone: {hotel_phone} | Email: {hotel_email}'
-    if hotel_gst and not is_no_gst:
-        contact_line += f' | GSTIN: {hotel_gst}'
-    elements.append(Paragraph(contact_line, ParagraphStyle('Contact', parent=normal_style, fontSize=9, textColor=colors.HexColor('#718096'), alignment=TA_CENTER)))
-    elements.append(Spacer(1, 10))
+    def safe(value):
+        return escape(str(value if value is not None else '-'))
 
-    elements.append(Table([['']], colWidths=[535], style=TableStyle([
-        ('LINEABOVE', (0, 0), (-1, 0), 2, colors.HexColor('#0f2544')),
-    ])))
-    elements.append(Spacer(1, 12))
-
-    doc_heading = 'BILL OF SUPPLY' if is_no_gst else 'TAX INVOICE'
-    invoice_info = Paragraph(
-        f'<b>{doc_heading}</b><br/>{invoice.invoice_number}<br/>Date: {invoice.generated_at.strftime("%d/%m/%Y %I:%M %p")}',
-        ParagraphStyle('RightTitle', parent=styles['Heading2'], fontSize=14, textColor=colors.HexColor('#c9a227'), alignment=TA_LEFT)
+    name_style = ParagraphStyle(
+        'HotelNameRef', parent=styles['Normal'], fontName='Helvetica-Bold',
+        fontSize=17, leading=20, textColor=colors.black, alignment=TA_LEFT
+    )
+    small_style = ParagraphStyle(
+        'HotelDetailsRef', parent=styles['Normal'], fontSize=8.5,
+        leading=12, textColor=colors.black, alignment=TA_LEFT
+    )
+    invoice_title_style = ParagraphStyle(
+        'InvoiceTitleRef', parent=styles['Normal'], fontName='Helvetica-Bold',
+        fontSize=25, leading=28, alignment=TA_RIGHT, textColor=colors.black
+    )
+    section_heading = ParagraphStyle(
+        'SectionHeadingRef', parent=styles['Normal'], fontName='Helvetica-Bold',
+        fontSize=9, leading=12, textColor=colors.black
+    )
+    section_text = ParagraphStyle(
+        'SectionTextRef', parent=styles['Normal'], fontSize=8.5,
+        leading=12, textColor=colors.black
+    )
+    body_style = ParagraphStyle(
+        'InvoiceBodyRef', parent=styles['Normal'], fontSize=8.5,
+        leading=11, textColor=colors.black
     )
 
-    qr_image = None
+    # Header: hotel identity on the left, invoice number/date and QR on the right.
+    logo_cell = ''
+    logo_path = os.path.join(os.path.dirname(__file__), 'static', 'logo.png')
+    if os.path.exists(logo_path):
+        try:
+            logo_cell = Image(logo_path, width=48, height=48, kind='proportional')
+        except Exception:
+            logo_cell = ''
+
+    hotel_block = [
+        Paragraph(safe(hotel_name.upper()), name_style),
+        Paragraph(safe(hotel_address), small_style),
+        Paragraph(
+            'Phone: ' + safe(hotel_phone) +
+            ((' | Email: ' + safe(hotel_email)) if hotel_email else '') +
+            ((' | GSTIN: ' + safe(hotel_gst)) if hotel_gst and not is_no_gst else ''),
+            small_style
+        )
+    ]
+    doc_heading = 'BILL OF SUPPLY' if is_no_gst else 'INVOICE'
+    invoice_block = [
+        Paragraph(doc_heading, invoice_title_style),
+        Paragraph('<b>' + safe(invoice.invoice_number) + '</b>', ParagraphStyle(
+            'InvoiceNumberRef', parent=body_style, fontSize=11, alignment=TA_RIGHT
+        )),
+        Paragraph('Date: ' + invoice.generated_at.strftime('%d %b %Y, %I:%M %p'),
+                  ParagraphStyle('InvoiceDateRef', parent=body_style, alignment=TA_RIGHT))
+    ]
+    qr_image = ''
     for qr_name in ['real_scanner.jpeg', 'hotel_qr.png']:
         qr_path = os.path.join(os.path.dirname(__file__), 'static', qr_name)
         if os.path.exists(qr_path):
             try:
-                qr_image = Image(qr_path, width=65, height=65)
+                qr_image = Image(qr_path, width=54, height=54, kind='proportional')
                 break
             except Exception:
-                qr_image = None
-
-    header_table = Table([[invoice_info, qr_image or '']], colWidths=[360, 175])
-    header_table.setStyle(TableStyle([
+                qr_image = ''
+    header = Table(
+        [[logo_cell, hotel_block, invoice_block, qr_image]],
+        colWidths=[52, 245, 155, 55]
+    )
+    header.setStyle(TableStyle([
         ('VALIGN', (0, 0), (-1, -1), 'TOP'),
-        ('ALIGN', (0, 0), (0, -1), 'LEFT'),
-        ('ALIGN', (1, 0), (1, -1), 'RIGHT'),
+        ('LEFTPADDING', (0, 0), (-1, -1), 2),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 3),
+        ('TOPPADDING', (0, 0), (-1, -1), 2),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 10),
+        ('LINEBELOW', (0, 0), (-1, -1), 1.6, colors.black),
     ]))
-    elements.append(header_table)
-    elements.append(Spacer(1, 14))
+    elements.append(header)
+    elements.append(Spacer(1, 15))
 
+    # Three aligned information columns like the supplied printed invoice.
     if booking.billing_name:
-        bill_to = f"<b>Bill To:</b> {booking.billing_name}<br/>"
-        if booking.company_gst and not is_no_gst:
-            bill_to += f"GSTIN: {booking.company_gst}<br/>"
-        if booking.company_address:
-            bill_to += f"Address: {booking.company_address}<br/>"
-        elif customer and customer.address:
-            bill_to += f"Address: {customer.address}<br/>"
-        elements.append(Paragraph(bill_to, normal_style))
-        elements.append(Spacer(1, 8))
+        bill_name = booking.billing_name
+    else:
+        bill_name = guest_name
+    bill_lines = [Paragraph('BILL TO', section_heading),
+                  Paragraph('<b>' + safe(bill_name) + '</b>', section_text)]
+    if booking.company_gst and not is_no_gst:
+        bill_lines.append(Paragraph('GSTIN: ' + safe(booking.company_gst), section_text))
+    bill_address = booking.company_address or (customer.address if customer else '')
+    if bill_address:
+        bill_lines.append(Paragraph(safe(bill_address), section_text))
 
-    guest_name = customer.name if customer else 'Guest'
-    guest_phone = customer.phone if customer else '-'
-    elements.append(Paragraph(f"<b>Guest:</b> {guest_name} | <b>Phone:</b> {guest_phone}", normal_style))
-    elements.append(Spacer(1, 8))
-
-    accompanying_persons = AccompanyingPerson.query.filter_by(booking_id=booking.id).all()
-    if accompanying_persons:
-        elements.append(Paragraph(f"<b>Accompanying Persons ({len(accompanying_persons)}):</b>", normal_style))
-        for ap in accompanying_persons:
-            elements.append(Paragraph(f"  - {ap.name}" + (f" (Ph: {ap.phone})" if ap.phone else ""), normal_style))
-        elements.append(Spacer(1, 8))
+    guest_lines = [
+        Paragraph('GUEST DETAILS', section_heading),
+        Paragraph('<b>' + safe(guest_name) + '</b>', section_text),
+        Paragraph(safe(guest_phone), section_text)
+    ]
+    if customer and customer.address:
+        guest_lines.append(Paragraph(safe(customer.address), section_text))
 
     if booking.booking_category == 'custom':
-        pkg_label = booking.custom_title or 'Custom Booking'
-        booking_details = f"<b>Booking ID:</b> {booking.booking_id} | <b>Package:</b> {pkg_label} | <b>Guests:</b> {booking.number_of_persons}"
+        room_desc = 'Package: ' + safe(booking.custom_title or 'Custom Booking')
+    elif booking.booking_category == 'wedding':
+        room_desc = 'Package: ' + safe((booking.wedding_package or 'Custom Package').replace('_', ' ').title())
     elif room:
-        booking_details = f"<b>Booking ID:</b> {booking.booking_id} | <b>Room:</b> {room.room_number} ({room.room_type.title()}) | <b>Guests:</b> {booking.number_of_persons}"
+        room_desc = 'Room: ' + safe(room.room_number) + ' (' + safe(room.room_type.title()) + ')'
     else:
-        booking_details = f"<b>Booking ID:</b> {booking.booking_id} | <b>Guests:</b> {booking.number_of_persons}"
-    elements.append(Paragraph(booking_details, normal_style))
-    elements.append(Spacer(1, 10))
+        room_desc = 'Room: Custom / Event'
 
-    ci_str = (booking.actual_check_in or booking.check_in).strftime('%d/%m/%Y %I:%M %p')
-    co_str = (booking.actual_check_out or booking.check_out).strftime('%d/%m/%Y %I:%M %p')
-    stay_data = [
-        ['Check-in:', ci_str, 'Check-out:', co_str],
-        ['Duration:', f'{booking.stay_duration} Night(s)/Day(s)', 'Purpose:', booking.purpose_of_visit or '-']
+    booking_lines = [
+        Paragraph('BOOKING DETAILS', section_heading),
+        Paragraph('<b>Booking ID:</b> ' + safe(booking.booking_id), section_text),
+        Paragraph('<b>Purpose of Visit:</b> ' + safe(booking.purpose_of_visit or '-'), section_text),
+        Paragraph('<b>' + room_desc + '</b>', section_text),
+        Paragraph('<b>Persons:</b> ' + safe(booking.number_of_persons or 1), section_text),
+        Paragraph('<b>Check-in:</b> ' + (booking.actual_check_in or booking.check_in).strftime('%d %b %Y, %I:%M %p'), section_text),
+        Paragraph('<b>Check-out:</b> ' + (booking.actual_check_out or booking.check_out).strftime('%d %b %Y, %I:%M %p'), section_text),
+        Paragraph('<b>Duration:</b> ' + safe(booking.stay_duration) + ' Night(s)/Day(s)', section_text)
     ]
-    stay_table = Table(stay_data, colWidths=[85, 180, 85, 185])
-    stay_table.setStyle(TableStyle([
-        ('FONTNAME', (0, 0), (-1, -1), 'Helvetica'),
-        ('FONTSIZE', (0, 0), (-1, -1), 9.5),
-        ('TEXTCOLOR', (0, 0), (0, -1), colors.HexColor('#0f2544')),
-        ('TEXTCOLOR', (2, 0), (2, -1), colors.HexColor('#0f2544')),
-        ('FONTNAME', (1, 0), (1, -1), 'Helvetica-Bold'),
-        ('FONTNAME', (3, 0), (3, -1), 'Helvetica-Bold'),
+    info_table = Table([[bill_lines, guest_lines, booking_lines]], colWidths=[165, 165, 177])
+    info_table.setStyle(TableStyle([
+        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+        ('LEFTPADDING', (0, 0), (-1, -1), 3),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 8),
+        ('TOPPADDING', (0, 0), (-1, -1), 2),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 2),
     ]))
-    elements.append(stay_table)
-    elements.append(Spacer(1, 16))
+    elements.append(info_table)
+    elements.append(Spacer(1, 22))
 
+    # Item table follows the reference columns: S.No, Description, Nights/Qty,
+    # Amount, Discount and Total.
     duration = max(1, int(booking.stay_duration or 1))
     if booking.booking_category == 'custom':
         item_desc = booking.custom_title or 'Custom Booking'
         item_rate = float(booking.custom_rate or 0)
+    elif booking.booking_category == 'wedding':
+        item_desc = (booking.wedding_package or 'Custom Package').replace('_', ' ').title()
+        item_rate = 15000 if booking.wedding_package == 'all_9_ac' else 17000
     elif room:
-        item_desc = f'Room Charge ({room.room_number} - {room.room_type.title()})'
+        item_desc = f'Room Charge ({room.room_number})'
         item_rate = float(room.price_per_night or 0)
     else:
         item_desc = 'Booking Charge'
         item_rate = float(booking.room_charge or 0) / duration
 
-    item_total = item_rate * duration
-    charges_data = [
-        ['Description', 'Qty', 'Rate', 'Amount'],
-        [item_desc, str(duration), f'Rs. {item_rate:,.2f}', f'Rs. {item_total:,.2f}'],
-    ]
+    rows = [[
+        Paragraph('<b>S.NO</b>', body_style),
+        Paragraph('<b>DESCRIPTION</b>', body_style),
+        Paragraph('<b>NIGHTS/QTY</b>', body_style),
+        Paragraph('<b>AMOUNT</b>', body_style),
+        Paragraph('<b>DISCOUNT</b>', body_style),
+        Paragraph('<b>TOTAL</b>', body_style)
+    ]]
 
+    def add_item(description, qty, amount, discount=0):
+        gross = float(amount)
+        disc = float(discount or 0)
+        total = gross - disc
+        rows.append([
+            str(len(rows)), Paragraph(safe(description), body_style), str(qty),
+            f'Rs. {gross:,.2f}', (f'Rs. {disc:,.2f}' if disc else '-'),
+            f'Rs. {total:,.2f}'
+        ])
+
+    add_item(item_desc, duration, item_rate * duration, booking.discount or 0)
     if float(booking.extra_person_charges or 0) > 0:
-        charges_data.append(['Extra Person Charges', str(duration), '-', f'Rs. {float(booking.extra_person_charges):,.2f}'])
-
+        add_item('Extra Person Charges', 1, float(booking.extra_person_charges or 0))
     for ec in booking.extra_charges_list:
         desc = ec.description if ec.description else ec.charge_type.replace('_', ' ').title()
-        qty = ec.quantity if ec.quantity and ec.quantity > 0 else 1
-        unit_rate = float(ec.amount) / qty
-        charges_data.append([desc, str(qty), f'Rs. {unit_rate:,.2f}', f'Rs. {float(ec.amount):,.2f}'])
+        add_item(desc, ec.quantity or 1, float(ec.amount or 0))
 
-    if float(booking.discount or 0) > 0:
-        charges_data.append(['Discount', '-', '-', f'-Rs. {float(booking.discount):,.2f}'])
-
-    item_rows_end = len(charges_data)
-    charges_data.append(['', '', 'Subtotal:', f'Rs. {float(booking.subtotal or 0):,.2f}'])
-
-    if not is_no_gst and float(booking.gst_amount or 0) > 0:
-        cgst_amount = float(booking.gst_amount) / 2
-        sgst_amount = float(booking.gst_amount) / 2
-        gst_percent = float(booking.gst_rate or 5) / 2
-        if booking.gst_mode == 'include':
-            charges_data.append(['', '', f'(Incl.) CGST ({gst_percent:.1f}%):', f'Rs. {cgst_amount:,.2f}'])
-            charges_data.append(['', '', f'(Incl.) SGST ({gst_percent:.1f}%):', f'Rs. {sgst_amount:,.2f}'])
-        else:
-            charges_data.append(['', '', f'CGST ({gst_percent:.1f}%):', f'Rs. {cgst_amount:,.2f}'])
-            charges_data.append(['', '', f'SGST ({gst_percent:.1f}%):', f'Rs. {sgst_amount:,.2f}'])
-    else:
-        charges_data.append(['', '', 'GST (Excluded):', 'Rs. 0.00'])
-
-    charges_data.append(['', '', 'Grand Total:', f'Rs. {float(booking.total_amount or 0):,.2f}'])
-
-    charges_table = Table(charges_data, colWidths=[245, 65, 100, 125])
-    table_style = [
-        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#0f2544')),
-        ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
+    item_end = len(rows) - 1
+    charges_table = Table(rows, colWidths=[30, 170, 65, 90, 75, 77], repeatRows=1)
+    charges_table.setStyle(TableStyle([
         ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
-        ('FONTSIZE', (0, 0), (-1, 0), 10.5),
-        ('BOTTOMPADDING', (0, 0), (-1, 0), 10),
-        ('TOPPADDING', (0, 0), (-1, 0), 10),
-        ('FONTSIZE', (0, 1), (-1, -1), 9.5),
-        ('ALIGN', (1, 0), (1, -1), 'CENTER'),
-        ('ALIGN', (2, 0), (3, -1), 'RIGHT'),
-        ('TOPPADDING', (0, 1), (-1, -1), 7),
-        ('BOTTOMPADDING', (0, 1), (-1, -1), 7),
-        ('FONTNAME', (2, item_rows_end), (3, -1), 'Helvetica-Bold'),
-        ('BACKGROUND', (0, -1), (-1, -1), colors.HexColor('#c9a227')),
-        ('TEXTCOLOR', (0, -1), (-1, -1), colors.HexColor('#09172b')),
-    ]
-    for i in range(1, item_rows_end):
-        table_style.append(('LINEBELOW', (0, i), (-1, i), 0.5, colors.HexColor('#e2e8f0')))
-
-    charges_table.setStyle(TableStyle(table_style))
+        ('FONTSIZE', (0, 0), (-1, -1), 8),
+        ('TEXTCOLOR', (0, 0), (-1, -1), colors.black),
+        ('LINEBELOW', (0, 0), (-1, 0), 1.8, colors.black),
+        ('LINEBELOW', (0, 1), (-1, -1), 0.55, colors.HexColor('#b7b7b7')),
+        ('ALIGN', (0, 0), (0, -1), 'LEFT'),
+        ('ALIGN', (2, 0), (-1, -1), 'RIGHT'),
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('TOPPADDING', (0, 0), (-1, -1), 9),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 9),
+        ('LEFTPADDING', (0, 0), (-1, -1), 4),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 4),
+    ]))
     elements.append(charges_table)
-    elements.append(Spacer(1, 20))
+    elements.append(Spacer(1, 18))
 
-    pending = float(booking.pending_amount or 0)
-    if pending <= 0:
-        elements.append(Paragraph('<b>PAYMENT STATUS: PAID IN FULL</b>', ParagraphStyle('Paid', parent=normal_style, textColor=colors.HexColor('#16a34a'), fontSize=12)))
-    else:
-        elements.append(Paragraph(f'<b>Amount Paid:</b> Rs. {float(booking.advance_amount or 0):,.2f}', normal_style))
-        elements.append(Spacer(1, 4))
-        elements.append(Paragraph(f'<b>Balance Due:</b> Rs. {pending:,.2f}', ParagraphStyle('Pending', parent=normal_style, textColor=colors.HexColor('#dc2626'), fontSize=11)))
-
-    elements.append(Spacer(1, 35))
-
-    signature_data = [
-        [Paragraph(f'<b>Guest Signature</b><br/>{guest_name}', ParagraphStyle('GuestSig', parent=normal_style, fontSize=9.5, alignment=TA_LEFT)),
-         '',
-         Paragraph(f'<b>For {hotel_name.upper()}</b>', ParagraphStyle('Sig', parent=normal_style, fontSize=9.5, alignment=TA_RIGHT))],
-        ['', '', ''],
-        [Paragraph('_' * 24, ParagraphStyle('SigLine', parent=normal_style, fontSize=10, alignment=TA_LEFT)),
-         '',
-         Paragraph('_' * 24, ParagraphStyle('SigLine', parent=normal_style, fontSize=10, alignment=TA_RIGHT))],
-        [Paragraph('Guest', ParagraphStyle('SigLabel', parent=normal_style, fontSize=8.5, alignment=TA_LEFT)),
-         '',
-         Paragraph(f'<b>Authorised Signatory</b><br/>({hotel_owner})', ParagraphStyle('SigName', parent=normal_style, fontSize=8.5, alignment=TA_RIGHT))]
+    # Totals remain plain black text, aligned to the right as on the reference.
+    totals_rows = [
+        ['', Paragraph('<b>Grand Total:</b>', body_style),
+         Paragraph('<b>Rs. ' + format(float(booking.total_amount or 0), ',.2f') + '</b>', body_style)]
     ]
-    signature_table = Table(signature_data, colWidths=[180, 155, 200])
+    if float(booking.advance_amount or 0) > 0 and float(booking.pending_amount or 0) > 0:
+        totals_rows.append(['', Paragraph('Paid:', body_style),
+                            Paragraph('Rs. ' + format(float(booking.advance_amount or 0), ',.2f'), body_style)])
+        totals_rows.append(['', Paragraph('Balance Due:', body_style),
+                            Paragraph('Rs. ' + format(float(booking.pending_amount or 0), ',.2f'), body_style)])
+    else:
+        totals_rows.append(['', Paragraph('Paid:', body_style), Paragraph('<b>PAID</b>', body_style)])
+    totals = Table(totals_rows, colWidths=[285, 75, 147])
+    totals.setStyle(TableStyle([
+        ('ALIGN', (1, 0), (-1, -1), 'RIGHT'),
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('TOPPADDING', (0, 0), (-1, -1), 7),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 7),
+        ('LINEABOVE', (1, 0), (-1, 0), 0.8, colors.HexColor('#777777')),
+        ('FONTNAME', (1, 0), (-1, 0), 'Helvetica-Bold'),
+        ('FONTSIZE', (1, 0), (-1, 0), 10),
+    ]))
+    elements.append(totals)
+
+    elements.append(Spacer(1, 18))
+    if float(booking.pending_amount or 0) <= 0:
+        elements.append(Paragraph(
+            '<b>Payment Status: PAID IN FULL</b>',
+            ParagraphStyle('PaidRef', parent=body_style, alignment=TA_RIGHT, fontSize=9)
+        ))
+
+    elements.append(Spacer(1, 24))
+    signature_data = [
+        [Paragraph('<b>Guest Signature</b>', body_style), '',
+         Paragraph('<b>For ' + safe(hotel_name.upper()) + '</b>', ParagraphStyle(
+             'HotelSigRef', parent=body_style, alignment=TA_RIGHT))],
+        ['', '', ''],
+        [Paragraph('________________________________', body_style), '',
+         Paragraph('________________________________', ParagraphStyle(
+             'AuthLineRef', parent=body_style, alignment=TA_RIGHT))],
+        [Paragraph(safe(guest_name), body_style), '',
+         Paragraph('<b>Authorised Signatory</b><br/>' + safe(hotel_owner), ParagraphStyle(
+             'AuthNameRef', parent=body_style, alignment=TA_RIGHT))]
+    ]
+    signature_table = Table(signature_data, colWidths=[205, 95, 207])
     signature_table.setStyle(TableStyle([
         ('VALIGN', (0, 0), (-1, -1), 'BOTTOM'),
-        ('ALIGN', (0, 0), (0, -1), 'LEFT'),
-        ('ALIGN', (2, 0), (2, -1), 'RIGHT'),
+        ('TOPPADDING', (0, 0), (-1, -1), 4),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
     ]))
     elements.append(signature_table)
-    elements.append(Spacer(1, 20))
-
-    elements.append(Table([['']], colWidths=[535], style=TableStyle([
-        ('LINEABOVE', (0, 0), (-1, 0), 1, colors.HexColor('#c9a227')),
-    ])))
-    elements.append(Spacer(1, 8))
-    elements.append(Paragraph('<i>Thank you for staying with us! We look forward to seeing you again.</i>',
-        ParagraphStyle('Footer', parent=normal_style, alignment=TA_CENTER, textColor=colors.HexColor('#666666'))))
-    elements.append(Spacer(1, 4))
-    elements.append(Paragraph('Terms & Conditions: Check-out time is 12:00 PM. Late checkout charges apply after that.',
-        ParagraphStyle('Terms', parent=normal_style, fontSize=8, alignment=TA_CENTER, textColor=colors.HexColor('#999999'))))
+    elements.append(Spacer(1, 26))
+    elements.append(Paragraph(
+        '<b>Thank you for staying with us!</b>',
+        ParagraphStyle('ThanksRef', parent=body_style, alignment=TA_CENTER, fontSize=10)
+    ))
+    elements.append(Spacer(1, 5))
+    elements.append(Paragraph(
+        'Terms: Check-out time is 12:00 PM. Late checkout charges apply after that.',
+        ParagraphStyle('TermsRef', parent=body_style, alignment=TA_CENTER, fontSize=8)
+    ))
 
     doc.build(elements)
     buffer.seek(0)

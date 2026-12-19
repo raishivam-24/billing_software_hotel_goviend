@@ -80,33 +80,34 @@
     }
     .invoice-logo { display: flex !important; align-items: center !important; gap: 12px !important; }
     .invoice-logo img { width: 76px !important; height: 70px !important; }
-    .invoice-logo h2 { font-size: 21px !important; color: #111 !important; }
-    .invoice-logo p { font-size: 10.5px !important; line-height: 1.35 !important; color: #111 !important; }
+    .invoice-logo h2 { font-size: 23px !important; color: #111 !important; }
+    .invoice-logo p { font-size: 11.5px !important; line-height: 1.45 !important; color: #111 !important; }
     .invoice-title { display: flex !important; align-items: flex-start !important; gap: 10px !important; text-align: right !important; }
-    .invoice-title h1 { font-size: 27px !important; color: #111 !important; }
-    .invoice-title .invoice-meta p { font-size: 11px !important; color: #111 !important; }
+    .invoice-title h1 { font-size: 30px !important; color: #111 !important; }
+    .invoice-title .invoice-meta p { font-size: 12px !important; color: #111 !important; }
     .invoice-title img { width: 62px !important; height: 62px !important; }
     .invoice-info {
         display: grid !important; grid-template-columns: 1fr 1.1fr 1.35fr !important;
         gap: 16px !important; margin: 0 0 26px !important; break-inside: avoid;
     }
-    .invoice-section h4 { font-size: 10px !important; color: #111 !important; margin-bottom: 7px !important; }
-    .invoice-section p { font-size: 10.5px !important; line-height: 1.4 !important; color: #111 !important; }
+    .invoice-section h4 { font-size: 11px !important; color: #111 !important; margin-bottom: 8px !important; }
+    .invoice-section p { font-size: 11.5px !important; line-height: 1.5 !important; color: #111 !important; }
     .table-wrapper { overflow: visible !important; }
     .invoice-table { width: 100% !important; min-width: 0 !important; margin-bottom: 16px !important; }
     .invoice-table th {
-        background: #fff !important; color: #111 !important; font-size: 9.5px !important;
+        background: #fff !important; color: #111 !important; font-size: 10.5px !important;
         border-bottom: 2px solid #111 !important; padding: 9px 5px !important;
     }
     .invoice-table td {
-        color: #111 !important; font-size: 10px !important;
-        padding: 10px 5px !important; border-bottom: 1px solid #999 !important;
+        color: #111 !important; font-size: 11px !important;
+        padding: 11px 5px !important; border-bottom: 1px solid #999 !important;
     }
-    .invoice-totals { width: 300px !important; margin: 18px 0 0 auto !important; break-inside: avoid; }
-    .invoice-totals td { color: #111 !important; font-size: 10.5px !important; padding: 5px 0 !important; }
+    .invoice-totals { width: 320px !important; margin: 24px 0 0 auto !important; break-inside: avoid; }
+    .invoice-totals td { color: #111 !important; font-size: 11.5px !important; padding: 7px 0 !important; }
     .invoice-totals tr:last-child td { background: #fff !important; color: #111 !important; border-top: 1.5px solid #111 !important; }
-    .invoice-footer { color: #111 !important; margin-top: 20px !important; padding-top: 12px !important; font-size: 10px !important; }
+    .invoice-footer { color: #111 !important; margin-top: 28px !important; padding-top: 12px !important; font-size: 11px !important; }
     .invoice-footer p { color: #111 !important; }
+    
     .invoice-signatures {
         display: flex !important; justify-content: space-between !important;
         align-items: flex-end !important; gap: 30px !important;
@@ -282,60 +283,30 @@
 
     <div class="invoice-totals">
         <table>
-            <tr>
-                <td><strong>Subtotal:</strong></td>
-                <td style="text-align: right;" class="text-mono"><strong>Rs. {{ "%.2f"|format(booking.subtotal|float) }}</strong></td>
-            </tr>
             {% if not is_no_gst and booking.gst_amount and booking.gst_amount|float > 0 %}
-                {% if booking.gst_mode == 'include' %}
-                <tr style="color: var(--gray-500); font-size: 12px;">
-                    <td>(Incl.) CGST {{ "%.1f"|format(booking.gst_rate|float / 2) }}%:</td>
-                    <td style="text-align: right;">Rs. {{ "%.2f"|format(booking.gst_amount|float / 2) }}</td>
-                </tr>
-                <tr style="color: var(--gray-500); font-size: 12px;">
-                    <td>(Incl.) SGST {{ "%.1f"|format(booking.gst_rate|float / 2) }}%:</td>
-                    <td style="text-align: right;">Rs. {{ "%.2f"|format(booking.gst_amount|float / 2) }}</td>
-                </tr>
-                {% else %}
-                <tr>
-                    <td><strong>CGST ({{ "%.1f"|format(booking.gst_rate|float / 2) }}%):</strong></td>
-                    <td style="text-align: right;" class="text-mono"><strong>Rs. {{ "%.2f"|format(booking.gst_amount|float / 2) }}</strong></td>
-                </tr>
-                <tr>
-                    <td><strong>SGST ({{ "%.1f"|format(booking.gst_rate|float / 2) }}%):</strong></td>
-                    <td style="text-align: right;" class="text-mono"><strong>Rs. {{ "%.2f"|format(booking.gst_amount|float / 2) }}</strong></td>
-                </tr>
-                {% endif %}
-            {% else %}
-            <tr style="color: var(--gray-500); font-size: 12.5px;">
-                <td><strong>GST (Excluded / Exempt):</strong></td>
-                <td style="text-align: right;" class="text-mono"><strong>Rs. 0.00</strong></td>
-            </tr>
-            {% endif %}
-            <tr style="border-top: 2px solid var(--primary);">
-                <td style="padding-top: 10px; font-size: 16px;"><strong>Grand Total:</strong></td>
-                <td style="text-align: right; padding-top: 10px; font-size: 16px; color: var(--primary);" class="text-mono"><strong>Rs. {{ "%.2f"|format(booking.total_amount|float) }}</strong></td>
-            </tr>
-            {% if booking.advance_amount and booking.advance_amount|float > 0 and booking.pending_amount|float > 0 %}
             <tr>
-                <td><strong>Amount Paid:</strong></td>
-                <td style="text-align: right; color: var(--success);" class="text-mono"><strong>- Rs. {{ "%.2f"|format(booking.advance_amount|float) }}</strong></td>
+                <td><strong>GST:</strong></td>
+                <td style="text-align:right;" class="text-mono">Rs. {{ "%.2f"|format(booking.gst_amount|float) }}</td>
             </tr>
             {% endif %}
+            <tr>
+                <td><strong>Grand Total:</strong></td>
+                <td style="text-align:right;" class="text-mono"><strong>Rs. {{ "%.2f"|format(booking.total_amount|float) }}</strong></td>
+            </tr>
             {% if booking.pending_amount and booking.pending_amount|float > 0 %}
             <tr>
-                <td style="color: var(--danger);"><strong>Balance Due:</strong></td>
-                <td style="text-align: right; color: var(--danger);" class="text-mono"><strong>Rs. {{ "%.2f"|format(booking.pending_amount|float) }}</strong></td>
+                <td><strong>Balance Due:</strong></td>
+                <td style="text-align:right;" class="text-mono">Rs. {{ "%.2f"|format(booking.pending_amount|float) }}</td>
             </tr>
             {% else %}
             <tr>
-                <td style="color: var(--success);"><strong>Payment Status:</strong></td>
-                <td style="text-align: right; color: var(--success);" class="text-mono"><strong>PAID IN FULL</strong></td>
+                <td><strong>Paid:</strong></td>
+                <td style="text-align:right;" class="text-mono"><strong>PAID</strong></td>
             </tr>
             {% endif %}
         </table>
     </div>
-    
+
     <div class="invoice-footer">
         <p><i class="fas fa-check-circle" style="color: var(--success);"></i> <strong>Thank you for staying with us!</strong></p>
         <p style="font-size: 11px; margin-top: 8px;"><strong>Terms: Check-out time is 12:00 PM. Late checkout charges apply after that.</strong></p>

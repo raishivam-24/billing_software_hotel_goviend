@@ -153,7 +153,8 @@ class Customer(db.Model):
     address = db.Column(db.Text)
     id_proof_type = db.Column(db.String(20))
     id_proof_number = db.Column(db.String(50))
-    id_proof_file = db.Column(db.String(255))
+    id_proof_file = db.Column(db.String(255))  # Aadhaar / ID proof front side
+    id_proof_back_file = db.Column(db.String(255))  # Aadhaar / ID proof back side
     total_stays = db.Column(db.Integer, default=0)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
@@ -1037,14 +1038,22 @@ def new_customer():
             id_proof_number=form.id_proof_number.data
         )
 
-        if 'id_proof' in request.files:
-            file = request.files['id_proof']
-            if file and allowed_file(file.filename):
-                filename = f'{uuid.uuid4()}_{secure_filename(file.filename)}'
-                upload_folder = app.config['UPLOAD_FOLDER']
-                os.makedirs(upload_folder, exist_ok=True)
-                file.save(os.path.join(upload_folder, filename))
-                customer.id_proof_file = filename
+        upload_folder = app.config['UPLOAD_FOLDER']
+        os.makedirs(upload_folder, exist_ok=True)
+
+        # Front side (also accept the legacy field name for backward compatibility).
+        front_file = request.files.get('id_proof_front') or request.files.get('id_proof')
+        if front_file and front_file.filename and allowed_file(front_file.filename):
+            front_name = f'{uuid.uuid4()}_{secure_filename(front_file.filename)}'
+            front_file.save(os.path.join(upload_folder, front_name))
+            customer.id_proof_file = front_name
+
+        # Back side is optional.
+        back_file = request.files.get('id_proof_back')
+        if back_file and back_file.filename and allowed_file(back_file.filename):
+            back_name = f'{uuid.uuid4()}_{secure_filename(back_file.filename)}'
+            back_file.save(os.path.join(upload_folder, back_name))
+            customer.id_proof_back_file = back_name
 
         db.session.add(customer)
         db.session.commit()
@@ -1085,12 +1094,20 @@ def edit_customer(customer_id):
         customer.id_proof_type = form.id_proof_type.data
         customer.id_proof_number = form.id_proof_number.data
 
-        if 'id_proof' in request.files and request.files['id_proof'].filename:
-            file = request.files['id_proof']
-            if file and allowed_file(file.filename):
-                filename = secure_filename(f"{customer.id}_id_proof_{file.filename}")
-                file.save(os.path.join(app.config['UPLOAD_FOLDER'], filename))
-                customer.id_proof_file = filename
+        upload_folder = app.config['UPLOAD_FOLDER']
+        os.makedirs(upload_folder, exist_ok=True)
+
+        front_file = request.files.get('id_proof_front') or request.files.get('id_proof')
+        if front_file and front_file.filename and allowed_file(front_file.filename):
+            front_name = f'{uuid.uuid4()}_{secure_filename(front_file.filename)}'
+            front_file.save(os.path.join(upload_folder, front_name))
+            customer.id_proof_file = front_name
+
+        back_file = request.files.get('id_proof_back')
+        if back_file and back_file.filename and allowed_file(back_file.filename):
+            back_name = f'{uuid.uuid4()}_{secure_filename(back_file.filename)}'
+            back_file.save(os.path.join(upload_folder, back_name))
+            customer.id_proof_back_file = back_name
 
         db.session.commit()
         log_activity('Update Customer', f'Customer {customer.name} updated')
@@ -2382,6 +2399,7 @@ def migrate_postgres_schema():
         "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS payer_address TEXT;",
         "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS purpose_of_visit VARCHAR(50);",
         "ALTER TABLE customers ADD COLUMN IF NOT EXISTS age INTEGER;",
+        "ALTER TABLE customers ADD COLUMN IF NOT EXISTS id_proof_back_file VARCHAR(255);",
         "ALTER TABLE extra_charges ADD COLUMN IF NOT EXISTS quantity INTEGER DEFAULT 1;",
         "ALTER TABLE accompanying_persons ADD COLUMN IF NOT EXISTS booking_id INTEGER;"
     ]
@@ -2497,6 +2515,9 @@ def migrate_database():
         if 'age' not in cust_cols:
             conn.execute(text("ALTER TABLE customers ADD COLUMN age INTEGER"))
             print("Added age column to customers")
+        if 'id_proof_back_file' not in cust_cols:
+            conn.execute(text("ALTER TABLE customers ADD COLUMN id_proof_back_file VARCHAR(255)"))
+            print("Added ID proof back-side column to customers")
 
         result = conn.execute(text("SELECT name FROM sqlite_master WHERE type='table' AND name='extra_charges'"))
         if result.fetchone():

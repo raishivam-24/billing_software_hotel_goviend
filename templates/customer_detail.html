@@ -47,6 +47,8 @@
                             {% if customer.id_proof_type %}
                             <span class="badge badge-info">{{ customer.id_proof_type|upper }}</span>
                             {{ customer.id_proof_number }}
+                            {% if customer.id_proof_file %}<div style="font-size: 12px; margin-top: 5px;">Front: {{ customer.id_proof_file }}</div>{% endif %}
+                            {% if customer.id_proof_back_file %}<div style="font-size: 12px; margin-top: 3px;">Back: {{ customer.id_proof_back_file }}</div>{% endif %}
                             {% else %}
                             -
                             {% endif %}

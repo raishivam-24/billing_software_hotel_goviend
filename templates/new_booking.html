@@ -637,9 +637,15 @@ function validateForm() {
         nextDay.setDate(nextDay.getDate() + 1);
         checkOutInput.value = nextDay.toISOString().split('T')[0];
     }
-    if (checkOutInput && checkOutInput.value <= checkIn) {
-        alert('Check-out date must be after check-in date.');
-        return false;
+    if (checkOutInput && checkOutInput.value) {
+        const checkInTime = document.getElementById('check_in_time')?.value || '00:00';
+        const checkOutTime = document.getElementById('check_out_time')?.value || '23:59';
+        const checkInDateTime = new Date(checkIn + 'T' + checkInTime);
+        const checkOutDateTime = new Date(checkOutInput.value + 'T' + checkOutTime);
+        if (checkOutDateTime <= checkInDateTime) {
+            alert('Check-out date and time must be after check-in date and time.');
+            return false;
+        }
     }
     return true;
 }

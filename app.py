@@ -1239,11 +1239,14 @@ def new_booking():
             check_out = datetime(check_out_date.year, check_out_date.month, check_out_date.day, co_h, co_m)
             actual_check_in = check_in
 
-            stay_duration = (check_out.date() - check_in.date()).days
-            if stay_duration < 1:
-                flash('Check-out date must be after check-in date', 'danger')
+            # Same-day check-in/check-out is allowed when the checkout time is later.
+            # Bill it as a minimum of one night/day, matching the hotel's live estimate.
+            if check_out <= check_in:
+                flash('Check-out date and time must be after check-in date and time', 'danger')
                 return render_template('new_booking.html', form=form, customers=customers_list,
                                        selected_category=selected_category, gst_rate=gst_rate)
+
+            stay_duration = max(1, (check_out.date() - check_in.date()).days)
 
             room = None
             number_of_persons = int(request.form.get('number_of_persons', 1))

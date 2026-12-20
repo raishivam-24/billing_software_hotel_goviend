@@ -1041,7 +1041,9 @@ def new_customer():
             file = request.files['id_proof']
             if file and allowed_file(file.filename):
                 filename = f'{uuid.uuid4()}_{secure_filename(file.filename)}'
-                file.save(os.path.join(app.config['UPLOAD_FOLDER'], filename))
+                upload_folder = app.config['UPLOAD_FOLDER']
+                os.makedirs(upload_folder, exist_ok=True)
+                file.save(os.path.join(upload_folder, filename))
                 customer.id_proof_file = filename
 
         db.session.add(customer)

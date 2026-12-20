@@ -55,15 +55,23 @@
                 </div>
             </div>
             
-            <div class="form-group">
-                <label class="form-label">Upload ID Proof</label>
-                <input type="file" name="id_proof" class="form-control" accept=".jpg,.jpeg,.png,.pdf">
-                <small style="color: var(--gray-500);">Accepted formats: JPG, PNG, PDF (Max 5MB)</small>
-                {% if customer.id_proof_file %}
-                <p style="margin-top: 5px; color: var(--success);">
-                    <i class="fas fa-check"></i> Current file: {{ customer.id_proof_file }}
-                </p>
-                {% endif %}
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">Aadhaar / ID Proof Front Photo</label>
+                    <input type="file" name="id_proof_front" class="form-control" accept=".jpg,.jpeg,.png,.pdf">
+                    <small style="color: var(--gray-500);">Front side — JPG, PNG or PDF (Max 5MB)</small>
+                    {% if customer.id_proof_file %}
+                    <p style="margin-top: 5px; color: var(--success);"><i class="fas fa-check"></i> Front uploaded: {{ customer.id_proof_file }}</p>
+                    {% endif %}
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Aadhaar / ID Proof Back Photo</label>
+                    <input type="file" name="id_proof_back" class="form-control" accept=".jpg,.jpeg,.png,.pdf">
+                    <small style="color: var(--gray-500);">Back side — JPG, PNG or PDF (Max 5MB)</small>
+                    {% if customer.id_proof_back_file %}
+                    <p style="margin-top: 5px; color: var(--success);"><i class="fas fa-check"></i> Back uploaded: {{ customer.id_proof_back_file }}</p>
+                    {% endif %}
+                </div>
             </div>
             
             <div style="margin-top: 25px;">

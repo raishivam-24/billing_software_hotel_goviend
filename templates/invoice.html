@@ -335,19 +335,20 @@
             {% endif %}
             <tr>
                 <td><strong>Grand Total:</strong></td>
-                <td style="text-align:right;" class="text-mono"><strong>Rs. {{ "%.2f"|format(booking.total_amount|float) }}</strong></td>
+                <td style="text-align:right;" class="text-mono"><strong>Rs. {{ "%.2f"|format(payment_summary.total|float) }}</strong></td>
             </tr>
-            {% if booking.pending_amount and booking.pending_amount|float > 0 %}
+            <tr>
+                <td><strong>Amount Received:</strong></td>
+                <td style="text-align:right;" class="text-mono">Rs. {{ "%.2f"|format(payment_summary.received|float) }}</td>
+            </tr>
             <tr>
                 <td><strong>Balance Due:</strong></td>
-                <td style="text-align:right;" class="text-mono">Rs. {{ "%.2f"|format(booking.pending_amount|float) }}</td>
+                <td style="text-align:right;" class="text-mono"><strong>Rs. {{ "%.2f"|format(payment_summary.due|float) }}</strong></td>
             </tr>
-            {% else %}
             <tr>
-                <td><strong>Paid:</strong></td>
-                <td style="text-align:right;" class="text-mono"><strong>PAID</strong></td>
+                <td><strong>Payment Status:</strong></td>
+                <td style="text-align:right;" class="text-mono"><strong>{{ payment_summary.status }}</strong></td>
             </tr>
-            {% endif %}
         </table>
     </div>
 

@@ -503,6 +503,34 @@ def admin_required(f):
     return decorated_function
 
 
+def get_booking_payment_summary(booking):
+    """Return payment totals derived from money actually recorded as received."""
+    total = Decimal(str(booking.total_amount or 0))
+    received = Decimal(str(booking.advance_amount or 0))
+    # Include completed payment records as a safeguard for older bookings.
+    recorded_payments = sum(
+        (Decimal(str(payment.amount or 0)) for payment in booking.payments
+         if payment.payment_status == 'completed'),
+        Decimal('0')
+    )
+    received = max(received, recorded_payments)
+    due = max(Decimal('0'), total - received)
+
+    if total > 0 and due == 0:
+        status = 'PAID'
+    elif received > 0:
+        status = 'PARTIALLY PAID'
+    else:
+        status = 'UNPAID'
+
+    return {
+        'total': total,
+        'received': received,
+        'due': due,
+        'status': status
+    }
+
+
 def create_pdf_invoice(invoice, booking, customer, room):
     """Generate an A4 hotel invoice matching the supplied printed bill reference."""
     from xml.sax.saxutils import escape
@@ -708,18 +736,18 @@ def create_pdf_invoice(invoice, booking, customer, room):
     elements.append(item_table)
     elements.append(Spacer(1, 26))
 
-    # Right-aligned totals, plain black text without coloured bands.
+    # Payment summary is based on amounts actually recorded as received.
+    payment_summary = get_booking_payment_summary(booking)
     totals_rows = [
         ['', Paragraph('<b>Grand Total:</b>', normal),
-         Paragraph('<b>Rs. ' + format(float(booking.total_amount or 0), ',.2f') + '</b>', normal)]
+         Paragraph('<b>Rs. ' + format(float(payment_summary['total']), ',.2f') + '</b>', normal)],
+        ['', Paragraph('Amount Received:', normal),
+         Paragraph('Rs. ' + format(float(payment_summary['received']), ',.2f'), normal)],
+        ['', Paragraph('<b>Balance Due:</b>', normal),
+         Paragraph('<b>Rs. ' + format(float(payment_summary['due']), ',.2f') + '</b>', normal)],
+        ['', Paragraph('<b>Payment Status:</b>', normal),
+         Paragraph('<b>' + payment_summary['status'] + '</b>', normal)]
     ]
-    if float(booking.advance_amount or 0) > 0 and float(booking.pending_amount or 0) > 0:
-        totals_rows.append(['', Paragraph('Paid:', normal),
-                            Paragraph('Rs. ' + format(float(booking.advance_amount or 0), ',.2f'), normal)])
-        totals_rows.append(['', Paragraph('Balance Due:', normal),
-                            Paragraph('Rs. ' + format(float(booking.pending_amount or 0), ',.2f'), normal)])
-    else:
-        totals_rows.append(['', Paragraph('Paid:', normal), Paragraph('PAID', normal)])
     totals = Table(totals_rows, colWidths=[310, 95, 142])
     totals.setStyle(TableStyle([
         ('ALIGN', (1, 0), (-1, -1), 'RIGHT'),
@@ -1395,7 +1423,9 @@ def booking_detail(booking_id):
         flash('Customer not found', 'danger')
         return redirect(url_for('bookings'))
 
-    return render_template('booking_detail.html', booking=booking, room=room, customer=customer)
+    payment_summary = get_booking_payment_summary(booking)
+    return render_template('booking_detail.html', booking=booking, room=room, customer=customer,
+                           payment_summary=payment_summary)
 
 
 @app.route('/bookings/<int:booking_id>/checkout', methods=['GET', 'POST'])
@@ -1716,7 +1746,9 @@ def invoice_detail(invoice_id):
     room = db.session.get(Room, booking.room_id) if booking.room_id else None
     customer = db.session.get(Customer, booking.customer_id)
 
-    return render_template('invoice.html', invoice=invoice, booking=booking, room=room, customer=customer)
+    payment_summary = get_booking_payment_summary(booking)
+    return render_template('invoice.html', invoice=invoice, booking=booking, room=room,
+                           customer=customer, payment_summary=payment_summary)
 
 
 @app.route('/invoices/<int:invoice_id>/download')

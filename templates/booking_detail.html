@@ -29,7 +29,7 @@
 {% set custom_title_val = booking|attr('custom_title') or 'Custom Booking' %}
 {% set custom_rate_val = (booking|attr('custom_rate') or 0)|float %}
 {% set is_no_gst = (booking.gst_mode == 'no_gst') %}
-{% set pending_val = (booking.pending_amount or 0)|float %}
+{% set pending_val = payment_summary.due|float %}
 
 <div class="detail-layout">
     <div>

@@ -633,8 +633,13 @@ def create_pdf_invoice(invoice, booking, customer, room):
         Paragraph('BILL TO', section),
         Paragraph('<b>' + safe(bill_name) + '</b>', normal)
     ]
-    if booking.company_gst and not is_no_gst:
-        bill_lines.append(Paragraph('GSTIN: ' + safe(booking.company_gst), normal))
+    company_gst_value = str(booking.company_gst or '').strip()
+    if company_gst_value.lower().startswith('gstin:'):
+        company_gst_value = company_gst_value[6:].strip()
+    elif company_gst_value.lower().startswith('gst:'):
+        company_gst_value = company_gst_value[4:].strip()
+    if company_gst_value:
+        bill_lines.append(Paragraph('GST: ' + safe(company_gst_value), normal))
     if bill_address:
         bill_lines.append(Paragraph(safe(bill_address), normal))
 

@@ -17,8 +17,8 @@
 }
 .invoice-logo { display: flex; align-items: center; gap: 16px; min-width: 0; }
 .invoice-logo img { width: 92px; height: 82px; object-fit: contain; flex: 0 0 auto; }
-.invoice-logo h2 { font-family: Georgia, serif; font-size: 25px; line-height: 1.15; margin: 0 0 5px; color: #111; }
-.invoice-logo p { font-size: 13px; line-height: 1.5; margin: 2px 0; color: #222; }
+.invoice-logo h2 { font-family: Georgia, serif; font-size: 21px; line-height: 1.15; margin: 0 0 4px; color: #111; }
+.invoice-logo p { font-size: 11px; line-height: 1.4; margin: 2px 0; color: #222; }
 .invoice-title {
     display: grid !important;
     grid-template-columns: minmax(0, 1fr) 72px !important;
@@ -39,7 +39,7 @@
     display: block !important;
     width: 100% !important;
     font-family: Georgia, serif;
-    font-size: 20px;
+    font-size: 18px;
     line-height: 1.15;
     letter-spacing: -0.35px;
     margin: 0 0 12px;
@@ -50,8 +50,8 @@
 .invoice-title .invoice-meta { width: 100% !important; text-align: right !important; }
 .invoice-title .invoice-meta p {
     width: 100% !important;
-    font-size: 12px;
-    margin: 5px 0;
+    font-size: 10.5px;
+    margin: 4px 0;
     color: #111;
     text-align: right !important;
 }
@@ -62,20 +62,21 @@
     justify-self: end !important;
 }
 .invoice-info { display: grid; grid-template-columns: 1.05fr 1.15fr 1.35fr; gap: 22px; margin: 0 0 34px; }
-.invoice-section h4 { font-family: Georgia, serif; text-transform: uppercase; font-size: 13px; letter-spacing: .35px; margin: 0 0 10px; color: #111; }
-.invoice-section p { font-size: 13px; line-height: 1.55; margin: 3px 0; color: #111; overflow-wrap: anywhere; }
+.invoice-section h4 { font-family: Georgia, serif; text-transform: uppercase; font-size: 11px; letter-spacing: .3px; margin: 0 0 7px; color: #111; }
+.invoice-section p { font-size: 10.5px; line-height: 1.4; margin: 2px 0; color: #111; overflow-wrap: anywhere; }
+.customer-gstin { font-size: 10.5px !important; }
 .invoice-table { width: 100%; border-collapse: collapse; margin: 0 0 24px; }
-.invoice-table th { font-size: 12px; text-transform: uppercase; color: #111 !important; border-top: 0; border-bottom: 2px solid #111; padding: 11px 8px; text-align: left; white-space: nowrap; }
-.invoice-table td { padding: 12px 8px; border-bottom: 1px solid #999; font-size: 13px; color: #111 !important; vertical-align: top; }
+.invoice-table th { font-size: 12px; text-transform: uppercase; color: #111 !important; border-top: 0; border-bottom: 2px solid #111; padding: 8px 6px; text-align: left; white-space: nowrap; }
+.invoice-table td { padding: 8px 6px; border-bottom: 1px solid #999; font-size: 11px; color: #111 !important; vertical-align: top; }
 .invoice-table th:first-child, .invoice-table td:first-child { width: 38px; }
 .invoice-table .text-mono { font-family: Arial, Helvetica, sans-serif; white-space: nowrap; }
 .invoice-totals { width: 340px; max-width: 100%; margin: 28px 0 0 auto; }
 .invoice-totals table { width: 100%; border-collapse: collapse; }
-.invoice-totals td { padding: 7px 0; font-size: 13px; color: #111; }
+.invoice-totals td { padding: 5px 0; font-size: 11px; color: #111; }
 .invoice-totals tr:last-child td { border-top: 2px solid #111; padding-top: 12px; font-size: 16px; }
-.invoice-footer { text-align: center; padding: 28px 0 0; margin-top: 24px; border-top: 0; color: #222; font-size: 13px; }
+.invoice-footer { text-align: center; padding: 20px 0 0; margin-top: 18px; border-top: 0; color: #222; font-size: 11px; }
 .invoice-footer p { margin: 7px 0; }
-.invoice-signatures { display: flex; justify-content: space-between; align-items: flex-end; gap: 30px; margin-top: 72px; padding: 0 8px 12px; }
+.invoice-signatures { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; margin-top: 48px; padding: 0 8px 10px; }
 .sig-box { text-align: center; width: 42%; min-width: 180px; color: #111; }
 .sig-line { height: 52px; width: 100%; border-bottom: 1px dashed #333; margin: 0 auto; }
 .invoice-actions { text-align: center; margin-top: 30px; display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
@@ -198,8 +199,8 @@
         <div class="invoice-section">
             <h4><strong>Bill To</strong></h4>
             <p><strong>{{ booking.billing_name if booking.billing_name else (customer.name if customer else 'Guest') }}</strong></p>
-            {% if booking.company_gst and not is_no_gst %}
-            <p><strong>GSTIN: {{ booking.company_gst }}</strong></p>
+            {% if booking.company_gst %}
+            <p class="customer-gstin"><strong>GST: {{ booking.company_gst }}</strong></p>
             {% endif %}
             {% if booking.company_address %}
             <p><strong>{{ booking.company_address }}</strong></p>

@@ -200,9 +200,9 @@
             <h4><strong>Bill To</strong></h4>
             <p><strong>{{ booking.billing_name if booking.billing_name else (customer.name if customer else 'Guest') }}</strong></p>
             {% set customer_gst_value = (booking.company_gst or '')|trim %}
-            {% if customer_gst_value|lower.startswith('gstin:') %}
+            {% if customer_gst_value[:6]|lower == 'gstin:' %}
                 {% set customer_gst_value = customer_gst_value[6:]|trim %}
-            {% elif customer_gst_value|lower.startswith('gst:') %}
+            {% elif customer_gst_value[:4]|lower == 'gst:' %}
                 {% set customer_gst_value = customer_gst_value[4:]|trim %}
             {% endif %}
             {% if customer_gst_value %}

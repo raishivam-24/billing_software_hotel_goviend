@@ -284,6 +284,49 @@ class ActivityLog(db.Model):
     staff = db.relationship('Staff', backref='activities')
 
 
+
+class PreWeddingBooking(db.Model):
+    __tablename__ = 'pre_wedding_bookings'
+
+    id = db.Column(db.Integer, primary_key=True)
+
+    name = db.Column(db.String(150), nullable=False)
+    phone = db.Column(db.String(20), nullable=False)
+
+    possible_check_in = db.Column(db.DateTime, nullable=True)
+    possible_check_out = db.Column(db.DateTime, nullable=True)
+
+    advance_paid = db.Column(
+        db.Numeric(12, 2),
+        nullable=False,
+        default=0
+    )
+
+    remaining_amount = db.Column(
+        db.Numeric(12, 2),
+        nullable=False,
+        default=0
+    )
+
+    status = db.Column(
+        db.String(20),
+        nullable=False,
+        default='pending'
+    )
+
+    notes = db.Column(db.Text)
+
+    created_at = db.Column(
+        db.DateTime,
+        default=datetime.utcnow
+    )
+
+    updated_at = db.Column(
+        db.DateTime,
+        default=datetime.utcnow,
+        onupdate=datetime.utcnow
+    )
+
 # ==================== FORMS ====================
 
 class LoginForm(FlaskForm):
@@ -1733,6 +1776,177 @@ def delete_charge(charge_id):
     log_activity('Delete Charge', f'Deleted charge from {booking.booking_id}')
     return jsonify({'success': True})
 
+
+
+
+# ==================== PRE-WEDDING BOOKINGS ====================
+
+@app.route('/wedding-bookings')
+@login_required
+def pre_wedding_bookings():
+
+    bookings = PreWeddingBooking.query.order_by(
+        PreWeddingBooking.created_at.desc()
+    ).all()
+
+    return render_template(
+        'pre_wedding_bookings.html',
+        bookings=bookings
+    )
+
+
+@app.route('/wedding-bookings/new', methods=['GET', 'POST'])
+@login_required
+def new_pre_wedding_booking():
+
+    if request.method == 'POST':
+        name = request.form.get('name', '').strip()
+        phone = request.form.get('phone', '').strip()
+        notes = request.form.get('notes', '').strip()
+
+        try:
+            advance = Decimal(
+                request.form.get('advance_paid', '0') or '0'
+            )
+            remaining = Decimal(
+                request.form.get('remaining_amount', '0') or '0'
+            )
+
+            check_in_value = request.form.get('possible_check_in', '')
+            check_out_value = request.form.get('possible_check_out', '')
+
+            check_in = (
+                datetime.fromisoformat(check_in_value)
+                if check_in_value else None
+            )
+
+            check_out = (
+                datetime.fromisoformat(check_out_value)
+                if check_out_value else None
+            )
+
+            if advance < 0 or remaining < 0:
+                raise ValueError("Amounts cannot be negative")
+
+            if check_in and check_out and check_out <= check_in:
+                raise ValueError("Check-out must be after check-in")
+
+        except (ValueError, ArithmeticError):
+            flash('Please enter valid booking details.', 'danger')
+            return render_template('pre_wedding_form.html', booking=None)
+
+        if not name or not phone:
+            flash('Name and phone are required.', 'danger')
+            return render_template('pre_wedding_form.html', booking=None)
+
+        booking = PreWeddingBooking(
+            name=name,
+            phone=phone,
+            possible_check_in=check_in,
+            possible_check_out=check_out,
+            advance_paid=advance,
+            remaining_amount=remaining,
+            notes=notes,
+            status='pending'
+        )
+
+        db.session.add(booking)
+        db.session.commit()
+
+        flash('Pre-wedding booking added successfully!', 'success')
+        return redirect(url_for('pre_wedding_bookings'))
+
+    return render_template('pre_wedding_form.html', booking=None)
+
+
+@app.route('/wedding-bookings/<int:booking_id>/edit',
+           methods=['GET', 'POST'])
+@login_required
+def edit_pre_wedding_booking(booking_id):
+
+    booking = db.get_or_404(PreWeddingBooking, booking_id)
+
+    if request.method == 'POST':
+        name = request.form.get('name', '').strip()
+        phone = request.form.get('phone', '').strip()
+
+        try:
+            advance = Decimal(
+                request.form.get('advance_paid', '0') or '0'
+            )
+            remaining = Decimal(
+                request.form.get('remaining_amount', '0') or '0'
+            )
+
+            check_in_value = request.form.get('possible_check_in', '')
+            check_out_value = request.form.get('possible_check_out', '')
+
+            check_in = (
+                datetime.fromisoformat(check_in_value)
+                if check_in_value else None
+            )
+
+            check_out = (
+                datetime.fromisoformat(check_out_value)
+                if check_out_value else None
+            )
+
+            if advance < 0 or remaining < 0:
+                raise ValueError("Amounts cannot be negative")
+
+            if check_in and check_out and check_out <= check_in:
+                raise ValueError("Invalid dates")
+
+        except (ValueError, ArithmeticError):
+            flash('Please enter valid booking details.', 'danger')
+            return render_template(
+                'pre_wedding_form.html',
+                booking=booking
+            )
+
+        if not name or not phone:
+            flash('Name and phone are required.', 'danger')
+            return render_template(
+                'pre_wedding_form.html',
+                booking=booking
+            )
+
+        booking.name = name
+        booking.phone = phone
+        booking.possible_check_in = check_in
+        booking.possible_check_out = check_out
+        booking.advance_paid = advance
+        booking.remaining_amount = remaining
+        booking.notes = request.form.get('notes', '').strip()
+        booking.status = request.form.get('status', 'pending')
+
+        if booking.status not in ('pending', 'confirmed', 'cancelled'):
+            booking.status = 'pending'
+
+        db.session.commit()
+
+        flash('Pre-wedding booking updated successfully!', 'success')
+        return redirect(url_for('pre_wedding_bookings'))
+
+    return render_template(
+        'pre_wedding_form.html',
+        booking=booking
+    )
+
+
+@app.route('/wedding-bookings/<int:booking_id>/delete',
+           methods=['POST'])
+@login_required
+def delete_pre_wedding_booking(booking_id):
+
+    booking = db.get_or_404(PreWeddingBooking, booking_id)
+
+    db.session.delete(booking)
+    db.session.commit()
+
+    flash('Pre-wedding booking deleted successfully!', 'success')
+
+    return redirect(url_for('pre_wedding_bookings'))
 
 # ==================== INVOICES ====================
 

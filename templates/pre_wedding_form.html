@@ -1,0 +1,263 @@
+
+{% extends "base.html" %}
+
+{% block title %}
+Pre-Wedding Booking - {{ hotel.name }}
+{% endblock %}
+
+{% block page_title %}
+Pre-Wedding Booking
+{% endblock %}
+
+{% block content %}
+
+<div class="card">
+
+    <div class="card-header">
+        <h3 class="card-title">
+            {% if booking %}
+                Edit Pre-Wedding Booking
+            {% else %}
+                New Pre-Wedding Booking
+            {% endif %}
+        </h3>
+    </div>
+
+    <div class="card-body">
+
+        <form method="POST"
+              action=""
+              id="preWeddingForm">
+
+            {% if csrf_token %}
+                <input type="hidden"
+                       name="csrf_token"
+                       value="{{ csrf_token() }}">
+            {% endif %}
+
+            <div class="form-grid">
+
+                <!-- Customer Name -->
+                <div class="form-group">
+                    <label for="name">Customer Name *</label>
+
+                    <input
+                        type="text"
+                        id="name"
+                        name="name"
+                        class="form-control"
+                        placeholder="Enter customer name"
+                        value="{{ booking.name if booking else '' }}"
+                        required>
+                </div>
+
+                <!-- Phone -->
+                <div class="form-group">
+                    <label for="phone">Phone Number *</label>
+
+                    <input
+                        type="tel"
+                        id="phone"
+                        name="phone"
+                        class="form-control"
+                        placeholder="Enter phone number"
+                        value="{{ booking.phone if booking else '' }}"
+                        required>
+                </div>
+
+                <!-- Possible Check-in -->
+                <div class="form-group">
+                    <label for="possible_check_in">
+                        Possible Check-in
+                    </label>
+
+                    <input
+                        type="datetime-local"
+                        id="possible_check_in"
+                        name="possible_check_in"
+                        class="form-control"
+                        value="{{ booking.possible_check_in.strftime('%Y-%m-%dT%H:%M') if booking and booking.possible_check_in else '' }}">
+                </div>
+
+                <!-- Possible Check-out -->
+                <div class="form-group">
+                    <label for="possible_check_out">
+                        Possible Check-out
+                    </label>
+
+                    <input
+                        type="datetime-local"
+                        id="possible_check_out"
+                        name="possible_check_out"
+                        class="form-control"
+                        value="{{ booking.possible_check_out.strftime('%Y-%m-%dT%H:%M') if booking and booking.possible_check_out else '' }}">
+                </div>
+
+                <!-- Advance -->
+                <div class="form-group">
+                    <label for="advance_paid">
+                        Advance Paid (Rs.)
+                    </label>
+
+                    <input
+                        type="number"
+                        id="advance_paid"
+                        name="advance_paid"
+                        class="form-control"
+                        min="0"
+                        step="0.01"
+                        value="{{ booking.advance_paid if booking else 0 }}">
+                </div>
+
+                <!-- Remaining -->
+                <div class="form-group">
+                    <label for="remaining_amount">
+                        Remaining Amount (Rs.)
+                    </label>
+
+                    <input
+                        type="number"
+                        id="remaining_amount"
+                        name="remaining_amount"
+                        class="form-control"
+                        min="0"
+                        step="0.01"
+                        value="{{ booking.remaining_amount if booking else 0 }}">
+                </div>
+
+                <!-- Booking Status: Edit only -->
+                {% if booking %}
+                <div class="form-group">
+
+                    <label for="status">
+                        Booking Status
+                    </label>
+
+                    <select
+                        id="status"
+                        name="status"
+                        class="form-control">
+
+                        <option value="pending"
+                            {% if booking.status == 'pending' %}selected{% endif %}>
+                            Pending
+                        </option>
+
+                        <option value="confirmed"
+                            {% if booking.status == 'confirmed' %}selected{% endif %}>
+                            Confirmed
+                        </option>
+
+                        <option value="cancelled"
+                            {% if booking.status == 'cancelled' %}selected{% endif %}>
+                            Cancelled
+                        </option>
+
+                    </select>
+
+                </div>
+                {% endif %}
+
+            </div>
+
+            <!-- Notes -->
+            <div class="form-group" style="margin-top: 20px;">
+
+                <label for="notes">Notes</label>
+
+                <textarea
+                    id="notes"
+                    name="notes"
+                    class="form-control"
+                    rows="5"
+                    placeholder="Enter booking details, room requirements, event information, etc.">{{ booking.notes if booking else '' }}</textarea>
+
+            </div>
+
+            <!-- Actions -->
+            <div style="
+                display: flex;
+                gap: 12px;
+                margin-top: 25px;
+                flex-wrap: wrap;
+            ">
+
+                <button type="submit" class="btn btn-success">
+
+                    <i class="fas fa-save"></i>
+
+                    {% if booking %}
+                        Update Booking
+                    {% else %}
+                        Save Pre-Booking
+                    {% endif %}
+
+                </button>
+
+                <a href="{{ url_for('pre_wedding_bookings') }}"
+                   class="btn btn-outline">
+                    Cancel
+                </a>
+
+            </div>
+
+        </form>
+
+    </div>
+
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+
+    const form = document.getElementById('preWeddingForm');
+
+    const checkIn = document.getElementById('possible_check_in');
+    const checkOut = document.getElementById('possible_check_out');
+
+    if (!form || !checkIn || !checkOut) {
+        return;
+    }
+
+    function validateDates() {
+
+        if (checkIn.value) {
+            checkOut.min = checkIn.value;
+        } else {
+            checkOut.removeAttribute('min');
+        }
+
+        if (
+            checkIn.value &&
+            checkOut.value &&
+            new Date(checkOut.value) <= new Date(checkIn.value)
+        ) {
+            checkOut.setCustomValidity(
+                'Check-out must be after check-in.'
+            );
+        } else {
+            checkOut.setCustomValidity('');
+        }
+
+    }
+
+    checkIn.addEventListener('change', validateDates);
+    checkOut.addEventListener('change', validateDates);
+
+    form.addEventListener('submit', function (event) {
+
+        validateDates();
+
+        if (!form.checkValidity()) {
+            event.preventDefault();
+            form.reportValidity();
+        }
+
+    });
+
+    validateDates();
+
+});
+</script>
+
+{% endblock %}

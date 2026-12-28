@@ -48,15 +48,43 @@
             {% endif %}
         </div>
 <div class="invoice-section">
-            <h4><strong>Booking Details</strong></h4>
-            <p><strong>Booking ID:</strong> {{ booking.booking_id }}</p>
-            <p><strong>Purpose of Visit:</strong> {{ booking.purpose_of_visit or '-' }}</p>
-            <p><strong>Room:</strong> {{ room.room_number }} ({{ room.room_type|title }})</p>
-            <p><strong>Persons:</strong> {{ booking.number_of_persons }}</p>
-            <p><strong>Check-in:</strong> {{ booking.actual_check_in.strftime('%d %b %Y, %I:%M %p') if booking.actual_check_in else booking.check_in.strftime('%d %b %Y, %I:%M %p') }}</p>
-            <p><strong>Check-out:</strong> {{ booking.actual_check_out.strftime('%d %b %Y, %I:%M %p') if booking.actual_check_out else booking.check_out.strftime('%d %b %Y, %I:%M %p') }}</p>
-            <p><strong>Nights:</strong> {{ booking.stay_duration }}</p>
-        </div>
+    <h4><strong>Booking Details</strong></h4>
+
+    <p><strong>Booking ID:</strong> {{ booking.booking_id }}</p>
+
+    <p><strong>Purpose of Visit:</strong>
+        {{ booking.purpose_of_visit or '-' }}
+    </p>
+
+    {% if booking.booking_category == 'custom' %}
+        <p><strong>Package:</strong>
+            {{ booking.custom_title or booking.wedding_package or 'Custom Booking' }}
+        </p>
+        <p><strong>Rate:</strong>
+            Rs. {{ "%.2f"|format(booking.custom_rate|float) }} / day
+        </p>
+    {% elif room %}
+        <p><strong>Room:</strong>
+            {{ room.room_number }} ({{ room.room_type|title }})
+        </p>
+    {% else %}
+        <p><strong>Package:</strong>
+            {{ booking.wedding_package or 'Custom Booking' }}
+        </p>
+    {% endif %}
+
+    <p><strong>Persons:</strong> {{ booking.number_of_persons }}</p>
+
+    <p><strong>Check-in:</strong>
+        {{ booking.actual_check_in.strftime('%d %b %Y, %I:%M %p') if booking.actual_check_in else booking.check_in.strftime('%d %b %Y, %I:%M %p') }}
+    </p>
+
+    <p><strong>Check-out:</strong>
+        {{ booking.actual_check_out.strftime('%d %b %Y, %I:%M %p') if booking.actual_check_out else booking.check_out.strftime('%d %b %Y, %I:%M %p') }}
+    </p>
+
+    <p><strong>Duration:</strong> {{ booking.stay_duration }} Night(s)/Day(s)</p>
+</div>
     </div>
     
 {% if booking.accompanying_persons %}
@@ -81,11 +109,47 @@
         </thead>
         <tbody>
 <tr>
-                <td><strong>Room Charge</strong></td>
-                <td style="text-align: center;"><strong>{{ booking.stay_duration }}</strong></td>
-                <td style="text-align: right;" class="text-mono"><strong>Rs. {{ room.price_per_night|int }}</strong></td>
-                <td style="text-align: right;" class="text-mono"><strong>Rs. {{ booking.stay_duration * room.price_per_night|int }}</strong></td>
-            </tr>
+    {% if booking.booking_category == 'custom' %}
+        <td>
+            <strong>{{ booking.custom_title or booking.wedding_package or 'Custom Package' }}</strong>
+        </td>
+
+        <td style="text-align: center;">
+            <strong>{{ booking.stay_duration }}</strong>
+        </td>
+
+        <td style="text-align: right;" class="text-mono">
+            <strong>Rs. {{ "%.2f"|format(booking.custom_rate|float) }}</strong>
+        </td>
+
+        <td style="text-align: right;" class="text-mono">
+            <strong>
+                Rs. {{ "%.2f"|format(booking.stay_duration * booking.custom_rate|float) }}
+            </strong>
+        </td>
+    {% elif room %}
+        <td><strong>Room Charge ({{ room.room_number }} - {{ room.room_type|title }})</strong></td>
+
+        <td style="text-align: center;">
+            <strong>{{ booking.stay_duration }}</strong>
+        </td>
+
+        <td style="text-align: right;" class="text-mono">
+            <strong>Rs. {{ "%.2f"|format(room.price_per_night|float) }}</strong>
+        </td>
+
+        <td style="text-align: right;" class="text-mono">
+            <strong>
+                Rs. {{ "%.2f"|format(booking.stay_duration * room.price_per_night|float) }}
+            </strong>
+        </td>
+    {% else %}
+        <td><strong>Booking Charge</strong></td>
+        <td>{{ booking.stay_duration }}</td>
+        <td>-</td>
+        <td>-</td>
+    {% endif %}
+</tr>
 
 {% if booking.extra_person_charges and booking.extra_person_charges > 0 %}
             <tr>

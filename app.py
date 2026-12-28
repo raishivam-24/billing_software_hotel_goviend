@@ -222,7 +222,44 @@ class Booking(db.Model):
     payments = db.relationship('Payment', backref='booking', lazy=True)
     invoice = db.relationship('Invoice', backref='booking', uselist=False)
     accompanying_persons = db.relationship('AccompanyingPerson', backref='booking', lazy=True)
+    custom_rooms = db.relationship(
+        'BookingRoom',
+        back_populates='booking',
+        cascade='all, delete-orphan',
+        lazy=True
+    )
 
+class BookingRoom(db.Model):
+    __tablename__ = 'booking_rooms'
+
+    id = db.Column(db.Integer, primary_key=True)
+
+    booking_id = db.Column(
+        db.Integer,
+        db.ForeignKey('bookings.id'),
+        nullable=False
+    )
+
+    room_id = db.Column(
+        db.Integer,
+        db.ForeignKey('rooms.id'),
+        nullable=False
+    )
+
+    booking = db.relationship(
+        'Booking',
+        back_populates='custom_rooms'
+    )
+
+    room = db.relationship('Room')
+
+    __table_args__ = (
+        db.UniqueConstraint(
+            'booking_id',
+            'room_id',
+            name='uq_booking_room'
+        ),
+    )
 
 class Payment(db.Model):
     __tablename__ = 'payments'
@@ -1258,116 +1295,319 @@ def bookings():
 
 @app.route('/bookings/new', methods=['GET', 'POST'])
 @login_required
+
 def new_booking():
     form = BookingForm()
 
     customers_list = Customer.query.order_by(Customer.name).all()
-    available_rooms = Room.query.filter(Room.status.in_(['available', 'cleaning'])).order_by(Room.room_number).all()
+    available_rooms = Room.query.filter(
+        Room.status.in_(['available', 'cleaning'])
+    ).order_by(Room.room_number).all()
+
     gst_rate = float(Settings.get('gst_rate', '5'))
     selected_category = request.args.get('category', 'normal')
 
     form.room_id.choices = [(0, '-- Select Available Room --')] + [
-        (r.id, f'{r.room_number} - {r.room_type.title()} (Rs. {float(r.price_per_night):.0f}/night)')
+        (
+            r.id,
+            f'{r.room_number} - {r.room_type.title()} '
+            f'(Rs. {float(r.price_per_night):.0f}/night)'
+        )
         for r in available_rooms
     ]
 
     if request.method == 'GET':
         form.check_in.data = datetime.now().strftime('%Y-%m-%d')
-        form.check_out.data = (datetime.now() + timedelta(days=1)).strftime('%Y-%m-%d')
+        form.check_out.data = (
+            datetime.now() + timedelta(days=1)
+        ).strftime('%Y-%m-%d')
 
     if request.method == 'POST':
-        form.check_out.data = request.form.get('check_out') or form.check_out.data
-        booking_category = request.form.get('booking_category', 'normal')
+        form.check_out.data = (
+            request.form.get('check_out') or form.check_out.data
+        )
+
+        booking_category = request.form.get(
+            'booking_category', 'normal'
+        )
         selected_category = booking_category
 
         if form.validate_on_submit():
+
             customer_id = request.form.get('customer_id')
+
             if not customer_id or customer_id in ('0', ''):
                 flash('Please select a customer first', 'danger')
-                return render_template('new_booking.html', form=form, customers=customers_list,
-                                       selected_category=selected_category, gst_rate=gst_rate)
+                return render_template(
+                    'new_booking.html',
+                    form=form,
+                    customers=customers_list,
+                    available_rooms=available_rooms,
+                    selected_category=selected_category,
+                    gst_rate=gst_rate
+                )
 
-            custom_title = request.form.get('custom_title', '').strip() if booking_category == 'custom' else None
-            try:
-                custom_rate_dec = Decimal(str(request.form.get('custom_rate') or 0)) if booking_category == 'custom' else Decimal('0')
-            except Exception:
-                custom_rate_dec = Decimal('0')
+            # -----------------------------------------
+            # CUSTOM BOOKING VALIDATION
+            # -----------------------------------------
+
+            custom_title = (
+                request.form.get('custom_title', '').strip()
+                if booking_category == 'custom' else None
+            )
+
+            custom_rooms = []
+            custom_rate_dec = Decimal('0')
 
             if booking_category == 'custom':
+
+                # Custom booking uses multiple rooms.
+                # Legacy single room_id remains NULL.
                 room_id = None
-                if not custom_title or custom_rate_dec <= 0:
-                    flash('Please enter a Custom Booking Title and valid Rate', 'danger')
-                    return render_template('new_booking.html', form=form, customers=customers_list,
-                                           selected_category=selected_category, gst_rate=gst_rate)
+
+                selected_room_ids = request.form.getlist(
+                    'custom_room_ids'
+                )
+
+                if not custom_title:
+                    flash(
+                        'Please enter a Custom Booking Title',
+                        'danger'
+                    )
+                    return render_template(
+                        'new_booking.html',
+                        form=form,
+                        customers=customers_list,
+                        available_rooms=available_rooms,
+                        selected_category=selected_category,
+                        gst_rate=gst_rate
+                    )
+
+                if not selected_room_ids:
+                    flash(
+                        'Please select at least one room',
+                        'danger'
+                    )
+                    return render_template(
+                        'new_booking.html',
+                        form=form,
+                        customers=customers_list,
+                        available_rooms=available_rooms,
+                        selected_category=selected_category,
+                        gst_rate=gst_rate
+                    )
+
+                try:
+                    selected_room_ids = list(
+                        set(map(int, selected_room_ids))
+                    )
+                except (ValueError, TypeError):
+                    flash('Invalid room selection', 'danger')
+                    return redirect(
+                        url_for('new_booking', category='custom')
+                    )
+
+                custom_rooms = Room.query.filter(
+                    Room.id.in_(selected_room_ids),
+                    Room.status.in_(['available', 'cleaning'])
+                ).all()
+
+                if len(custom_rooms) != len(selected_room_ids):
+                    flash(
+                        'One or more selected rooms are no longer available',
+                        'danger'
+                    )
+                    return redirect(
+                        url_for('new_booking', category='custom')
+                    )
+
+                # Automatically calculate combined nightly rate.
+                custom_rate_dec = sum(
+                    (
+                        Decimal(str(r.price_per_night or 0))
+                        for r in custom_rooms
+                    ),
+                    Decimal('0')
+                )
+
             else:
+                # Normal booking keeps its existing single-room flow.
                 room_id = form.room_id.data
+
                 if not room_id or room_id == 0:
                     flash('Please select a room', 'danger')
-                    return render_template('new_booking.html', form=form, customers=customers_list,
-                                           selected_category=selected_category, gst_rate=gst_rate)
+                    return render_template(
+                        'new_booking.html',
+                        form=form,
+                        customers=customers_list,
+                        available_rooms=available_rooms,
+                        selected_category=selected_category,
+                        gst_rate=gst_rate
+                    )
 
-            check_in_date = datetime.strptime(form.check_in.data, '%Y-%m-%d')
+            # -----------------------------------------
+            # CHECK-IN / CHECK-OUT
+            # -----------------------------------------
+
+            check_in_date = datetime.strptime(
+                form.check_in.data, '%Y-%m-%d'
+            )
+
             if form.check_out.data:
-                check_out_date = datetime.strptime(form.check_out.data, '%Y-%m-%d')
+                check_out_date = datetime.strptime(
+                    form.check_out.data, '%Y-%m-%d'
+                )
             else:
-                check_out_date = check_in_date + timedelta(days=1)
+                check_out_date = (
+                    check_in_date + timedelta(days=1)
+                )
 
             check_in_time_str = request.form.get('check_in_time')
             check_out_time_str = request.form.get('check_out_time')
+
             now = datetime.now()
 
             try:
                 parts = check_in_time_str.split(':')
-                ci_h, ci_m = int(parts[0]), int(parts[1]) if len(parts) > 1 else 0
+                ci_h = int(parts[0])
+                ci_m = int(parts[1]) if len(parts) > 1 else 0
             except Exception:
                 ci_h, ci_m = now.hour, now.minute
 
             try:
                 parts = check_out_time_str.split(':')
-                co_h, co_m = int(parts[0]), int(parts[1]) if len(parts) > 1 else 0
+                co_h = int(parts[0])
+                co_m = int(parts[1]) if len(parts) > 1 else 0
             except Exception:
                 co_h, co_m = 12, 0
 
-            check_in = datetime(check_in_date.year, check_in_date.month, check_in_date.day, ci_h, ci_m)
-            check_out = datetime(check_out_date.year, check_out_date.month, check_out_date.day, co_h, co_m)
+            check_in = datetime(
+                check_in_date.year,
+                check_in_date.month,
+                check_in_date.day,
+                ci_h,
+                ci_m
+            )
+
+            check_out = datetime(
+                check_out_date.year,
+                check_out_date.month,
+                check_out_date.day,
+                co_h,
+                co_m
+            )
+
             actual_check_in = check_in
 
-            # Same-day check-in/check-out is allowed when the checkout time is later.
-            # Bill it as a minimum of one night/day, matching the hotel's live estimate.
             if check_out <= check_in:
-                flash('Check-out date and time must be after check-in date and time', 'danger')
-                return render_template('new_booking.html', form=form, customers=customers_list,
-                                       selected_category=selected_category, gst_rate=gst_rate)
+                flash(
+                    'Check-out date and time must be after check-in date and time',
+                    'danger'
+                )
+                return render_template(
+                    'new_booking.html',
+                    form=form,
+                    customers=customers_list,
+                    available_rooms=available_rooms,
+                    selected_category=selected_category,
+                    gst_rate=gst_rate
+                )
 
-            stay_duration = max(1, (check_out.date() - check_in.date()).days)
+            stay_duration = max(
+                1,
+                (check_out.date() - check_in.date()).days
+            )
 
             room = None
-            number_of_persons = int(request.form.get('number_of_persons', 1))
+            number_of_persons = int(
+                request.form.get('number_of_persons', 1)
+            )
+
+            # -----------------------------------------
+            # ROOM CHARGE CALCULATION
+            # -----------------------------------------
 
             if booking_category == 'custom':
-                base_room_charge = custom_rate_dec * stay_duration
+
+                # Combined rate of all selected rooms x duration.
+                base_room_charge = (
+                    custom_rate_dec * stay_duration
+                )
                 extra_person_charge = 0
+
             else:
                 room = db.session.get(Room, room_id)
-                if not room or room.status not in ['available', 'cleaning']:
-                    flash('Selected room is not available', 'danger')
-                    return render_template('new_booking.html', form=form, customers=customers_list,
-                                           selected_category=selected_category, gst_rate=gst_rate)
-                extra_person_charge, _ = calculate_extra_person_charge(room.room_type, number_of_persons, stay_duration)
-                base_room_charge = Decimal(str(room.price_per_night or 0)) * stay_duration
 
-            customer_obj = db.session.get(Customer, int(customer_id))
+                if not room or room.status not in [
+                    'available', 'cleaning'
+                ]:
+                    flash(
+                        'Selected room is not available',
+                        'danger'
+                    )
+                    return render_template(
+                        'new_booking.html',
+                        form=form,
+                        customers=customers_list,
+                        available_rooms=available_rooms,
+                        selected_category=selected_category,
+                        gst_rate=gst_rate
+                    )
+
+                extra_person_charge, _ = calculate_extra_person_charge(
+                    room.room_type,
+                    number_of_persons,
+                    stay_duration
+                )
+
+                base_room_charge = (
+                    Decimal(str(room.price_per_night or 0))
+                    * stay_duration
+                )
+
+            # -----------------------------------------
+            # CUSTOMER AND BILLING DETAILS
+            # -----------------------------------------
+
+            customer_obj = db.session.get(
+                Customer, int(customer_id)
+            )
+
+            if not customer_obj:
+                flash('Selected customer was not found', 'danger')
+                return render_template(
+                    'new_booking.html',
+                    form=form,
+                    customers=customers_list,
+                    available_rooms=available_rooms,
+                    selected_category=selected_category,
+                    gst_rate=gst_rate
+                )
+
             gst_mode = request.form.get('gst_mode', 'no_gst')
-            company_billing = request.form.get('company_billing') == 'on'
+            company_billing = (
+                request.form.get('company_billing') == 'on'
+            )
 
             if company_billing:
-                billing_name = form.billing_name.data.strip() if form.billing_name.data else None
-                company_gst = request.form.get('company_gst', '').strip()
-                company_address = request.form.get('company_address', '').strip()
+                billing_name = (
+                    form.billing_name.data.strip()
+                    if form.billing_name.data else None
+                )
+
+                company_gst = request.form.get(
+                    'company_gst', ''
+                ).strip()
+
+                company_address = request.form.get(
+                    'company_address', ''
+                ).strip()
+
                 bill_payer_type = 'company'
                 payer_name = billing_name
                 payer_phone = None
                 payer_address = company_address
+
             else:
                 billing_name = customer_obj.name
                 company_gst = None
@@ -1377,7 +1617,13 @@ def new_booking():
                 payer_phone = customer_obj.phone
                 payer_address = customer_obj.address
 
-            advance_dec = Decimal(str(form.advance_amount.data or 0))
+            advance_dec = Decimal(
+                str(form.advance_amount.data or 0)
+            )
+
+            # -----------------------------------------
+            # CREATE BOOKING
+            # -----------------------------------------
 
             booking = Booking(
                 booking_id=generate_booking_id(),
@@ -1394,8 +1640,14 @@ def new_booking():
                 purpose_of_visit=form.purpose_of_visit.data,
                 gst_mode=gst_mode,
                 room_charge=base_room_charge,
-                extra_person_charges=Decimal(str(extra_person_charge)),
-                gst_rate=Decimal('0') if gst_mode == 'no_gst' else Decimal(str(gst_rate)),
+                extra_person_charges=Decimal(
+                    str(extra_person_charge)
+                ),
+                gst_rate=(
+                    Decimal('0')
+                    if gst_mode == 'no_gst'
+                    else Decimal(str(gst_rate))
+                ),
                 advance_amount=advance_dec,
                 billing_name=billing_name,
                 company_gst=company_gst,
@@ -1409,56 +1661,145 @@ def new_booking():
                 checked_in_by=current_user.id
             )
 
-            subtotal = base_room_charge + Decimal(str(extra_person_charge))
+            # -----------------------------------------
+            # GST AND TOTAL CALCULATION
+            # -----------------------------------------
+
+            subtotal = (
+                base_room_charge
+                + Decimal(str(extra_person_charge))
+            )
+
             booking.subtotal = subtotal
             gst_rate_decimal = Decimal(str(gst_rate))
 
             if gst_mode == 'no_gst':
                 booking.gst_amount = Decimal('0')
                 booking.total_amount = subtotal
+
             elif gst_mode == 'exclude':
-                booking.gst_amount = (subtotal * gst_rate_decimal) / Decimal('100')
-                booking.total_amount = subtotal + booking.gst_amount
+                booking.gst_amount = (
+                    subtotal * gst_rate_decimal
+                ) / Decimal('100')
+
+                booking.total_amount = (
+                    subtotal + booking.gst_amount
+                )
+
             else:
-                booking.gst_amount = (subtotal * gst_rate_decimal) / (Decimal('100') + gst_rate_decimal)
+                booking.gst_amount = (
+                    subtotal * gst_rate_decimal
+                ) / (
+                    Decimal('100') + gst_rate_decimal
+                )
+
                 booking.total_amount = subtotal
 
-            booking.pending_amount = max(Decimal('0'), booking.total_amount - booking.advance_amount)
+            booking.pending_amount = max(
+                Decimal('0'),
+                booking.total_amount - booking.advance_amount
+            )
 
-            if room:
-                room.status = 'occupied'
+            # -----------------------------------------
+            # SAVE BOOKING AND SELECTED ROOMS
+            # -----------------------------------------
 
             customer_obj.total_stays += 1
+
             db.session.add(booking)
             db.session.flush()
 
-            if advance_dec > 0:
-                adv_method = request.form.get('advance_payment_method', 'cash')
-                db.session.add(Payment(
-                    booking_id=booking.id,
-                    amount=advance_dec,
-                    payment_method=adv_method,
-                    payment_status='completed',
-                    received_by=current_user.id
-                ))
+            if booking_category == 'custom':
 
-            accompanying_ids = request.form.getlist('accompanying_person_ids')
+                for selected_room in custom_rooms:
+
+                    db.session.add(
+                        BookingRoom(
+                            booking_id=booking.id,
+                            room_id=selected_room.id
+                        )
+                    )
+
+                    selected_room.status = 'occupied'
+
+            elif room:
+                room.status = 'occupied'
+
+            # -----------------------------------------
+            # ADVANCE PAYMENT
+            # -----------------------------------------
+
+            if advance_dec > 0:
+                adv_method = request.form.get(
+                    'advance_payment_method', 'cash'
+                )
+
+                db.session.add(
+                    Payment(
+                        booking_id=booking.id,
+                        amount=advance_dec,
+                        payment_method=adv_method,
+                        payment_status='completed',
+                        received_by=current_user.id
+                    )
+                )
+
+            # -----------------------------------------
+            # ACCOMPANYING PERSONS
+            # -----------------------------------------
+
+            accompanying_ids = request.form.getlist(
+                'accompanying_person_ids'
+            )
+
             for ap_id in accompanying_ids:
                 if ap_id:
-                    ap = db.session.get(AccompanyingPerson, int(ap_id))
+                    ap = db.session.get(
+                        AccompanyingPerson, int(ap_id)
+                    )
+
                     if ap:
                         ap.booking_id = booking.id
 
+            # -----------------------------------------
+            # COMMIT
+            # -----------------------------------------
+
             db.session.commit()
 
-            target_label = f'custom package "{custom_title}"' if booking_category == 'custom' else f'room {room.room_number}'
-            log_activity('New Booking', f'Booking {booking.booking_id} created for {target_label}')
-            flash(f'Check-in successful! Booking ID: {booking.booking_id}', 'success')
+            if booking_category == 'custom':
+                selected_numbers = ', '.join(
+                    r.room_number for r in custom_rooms
+                )
+
+                target_label = (
+                    f'custom package "{custom_title}" '
+                    f'(Rooms: {selected_numbers})'
+                )
+
+            else:
+                target_label = f'room {room.room_number}'
+
+            log_activity(
+                'New Booking',
+                f'Booking {booking.booking_id} created for {target_label}'
+            )
+
+            flash(
+                f'Check-in successful! Booking ID: {booking.booking_id}',
+                'success'
+            )
+
             return redirect(url_for('bookings'))
 
-    return render_template('new_booking.html', form=form, customers=customers_list,
-                           selected_category=selected_category, gst_rate=gst_rate)
-
+    return render_template(
+        'new_booking.html',
+        form=form,
+        customers=customers_list,
+        available_rooms=available_rooms,
+        selected_category=selected_category,
+        gst_rate=gst_rate
+    )
 
 @app.route('/bookings/<int:booking_id>')
 @login_required

@@ -30,6 +30,7 @@
                         <th>Possible Check-out</th>
                         <th>Advance (Rs.)</th>
                         <th>Remaining (Rs.)</th>
+                        <th>Notes</th>
                         <th>Status</th>
                         <th>Actions</th>
                     </tr>
@@ -66,6 +67,17 @@
 
                         <td class="text-mono">
                             Rs. {{ "%.2f"|format(booking.remaining_amount|float) }}
+                        </td>
+
+                        <td style="min-width: 180px; max-width: 280px;">
+                            {% if booking.notes %}
+                                <span title="{{ booking.notes }}"
+                                      style="display:block; white-space:normal; overflow-wrap:anywhere;">
+                                    {{ booking.notes }}
+                                </span>
+                            {% else %}
+                                <span style="color:#999;">-</span>
+                            {% endif %}
                         </td>
 
                         <td>

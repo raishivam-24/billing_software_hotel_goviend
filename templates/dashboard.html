@@ -1,3 +1,4 @@
+
 {% extends "base.html" %}
 
 {% block title %}Dashboard - {{ hotel.name }}{% endblock %}
@@ -92,7 +93,6 @@
                     <div class="room-card {{ room.status }}" data-room-id="{{ room.id }}">
                         <div class="room-number">{{ room.room_number }}</div>
                         <div class="room-type">{{ room.room_type|title }}</div>
-                        <div class="room-price">Rs. {{ room.price_per_night|int }}/night</div>
                         <span class="room-status-badge {{ room.status }}">
                             {{ room.status|title }}
                         </span>

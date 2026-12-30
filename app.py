@@ -4,7 +4,7 @@ from datetime import datetime, date, timedelta
 from decimal import Decimal
 from io import BytesIO
 from functools import wraps
-
+from flask_wtf.csrf import generate_csrf
 from flask import Flask, render_template, redirect, url_for, request, jsonify, flash, send_file, abort
 from flask_sqlalchemy import SQLAlchemy
 from flask_bcrypt import Bcrypt
@@ -41,7 +41,11 @@ def inject_globals():
         }
     return dict(datetime=datetime, hotel=get_hotel_settings())
 
-
+@app.context_processor
+def inject_csrf_token():
+    return {
+        'csrf_token': generate_csrf
+    }
 @app.template_filter('month_name')
 def month_name_filter(month):
     return datetime(2000, month, 1).strftime('%B')
@@ -437,15 +441,94 @@ class ExpenseForm(FlaskForm):
 
 
 class RoomForm(FlaskForm):
-    room_type = SelectField('Room Type',
-        choices=[('classic', 'Classic'), ('standard', 'Standard'), ('deluxe', 'Deluxe'), ('suite', 'Suite')])
-    price_per_night = FloatField('Price per Night', validators=[DataRequired()])
-    status = SelectField('Status',
-        choices=[('available', 'Available'), ('maintenance', 'Maintenance'), ('cleaning', 'Cleaning')])
+    room_type = SelectField(
+        'Room Type',
+        choices=[
+            ('classic', 'Classic'),
+            ('standard', 'Standard'),
+            ('deluxe', 'Deluxe'),
+            ('suite', 'Suite')
+        ]
+    )
+
+    price_per_night = FloatField(
+        'Price per Night',
+        validators=[DataRequired()]
+    )
+
+    status = SelectField(
+        'Status',
+        choices=[
+            ('available', 'Available'),
+            ('occupied', 'Occupied')
+        ]
+    )
+
     submit = SubmitField('Update Room')
 
 
 # ==================== HELPER FUNCTIONS ====================
+
+def release_booking_rooms(booking):
+    """
+    Release all rooms assigned to a booking after checkout or cancellation.
+    Supports both Normal Booking and multi-room Custom Booking.
+    """
+    room_ids = set()
+
+    if booking.room_id:
+        room_ids.add(booking.room_id)
+
+    for booking_room in booking.custom_rooms:
+        if booking_room.room_id:
+            room_ids.add(booking_room.room_id)
+
+    for room_id in room_ids:
+        room = db.session.get(Room, room_id)
+
+        if not room:
+            continue
+
+        # Check whether another active normal booking uses this room.
+        other_normal_booking = Booking.query.filter(
+            Booking.id != booking.id,
+            Booking.room_id == room_id,
+            Booking.status == 'checked_in'
+        ).first()
+
+        # Check whether another active custom booking uses this room.
+        other_custom_booking = BookingRoom.query.join(
+            Booking,
+            BookingRoom.booking_id == Booking.id
+        ).filter(
+            BookingRoom.room_id == room_id,
+            Booking.id != booking.id,
+            Booking.status == 'checked_in'
+        ).first()
+
+        if not other_normal_booking and not other_custom_booking:
+            room.status = 'available'
+
+def get_active_room_booking(room_id):
+    """Find an active booking using a room, including custom bookings."""
+
+    normal_booking = Booking.query.filter(
+        Booking.room_id == room_id,
+        Booking.status == 'checked_in'
+    ).first()
+
+    if normal_booking:
+        return normal_booking
+
+    custom_booking = Booking.query.join(
+        BookingRoom,
+        BookingRoom.booking_id == Booking.id
+    ).filter(
+        BookingRoom.room_id == room_id,
+        Booking.status == 'checked_in'
+    ).first()
+
+    return custom_booking
 
 def generate_booking_id():
     today = datetime.now().strftime('%Y%m%d')
@@ -923,9 +1006,25 @@ def dashboard():
         Payment.payment_status == 'completed'
     ).scalar() or 0
 
-    total_rooms = Room.query.count() or 12
-    occupied = Room.query.filter_by(status='occupied').count()
-    occupancy_rate = (occupied / total_rooms) * 100
+    total_rooms = Room.query.count()
+
+    occupied = 0
+
+    for room in Room.query.all():
+        if get_active_room_booking(room.id):
+            occupied += 1
+            if room.status != 'occupied':
+                room.status = 'occupied'
+        else:
+            if room.status != 'available':
+                room.status = 'available'
+
+    db.session.commit()
+
+    occupancy_rate = (
+        (occupied / total_rooms) * 100
+        if total_rooms else 0
+    )
 
     pending_bookings = Booking.query.filter_by(status='checked_in').all()
     total_pending = sum(float(b.pending_amount or 0) for b in pending_bookings)
@@ -960,27 +1059,83 @@ def rooms():
     return render_template('rooms.html', rooms=rooms_list)
 
 
+
 @app.route('/rooms/<int:room_id>', methods=['GET', 'POST'])
 @login_required
 def room_detail(room_id):
     room = db.get_or_404(Room, room_id)
+
+    # Find active booking, including multi-room custom bookings.
+    current_booking = get_active_room_booking(room.id)
+
+    # Keep occupied status synchronized without overriding
+    # maintenance or cleaning status when there is no active booking.
+    if current_booking and room.status != 'occupied':
+        room.status = 'occupied'
+        db.session.commit()
+
     form = RoomForm(obj=room)
 
     if form.validate_on_submit():
+        # Recheck active booking before allowing a status change.
+        current_booking = get_active_room_booking(room.id)
+
         room.room_type = form.room_type.data
-        room.price_per_night = Decimal(str(form.price_per_night.data))
-        if room.status != 'occupied':
+        room.price_per_night = Decimal(
+            str(form.price_per_night.data)
+        )
+
+        if current_booking:
+            room.status = 'occupied'
+        else:
             room.status = form.status.data
+
         db.session.commit()
-        log_activity('Update Room', f'Room {room.room_number} updated')
+
+        log_activity(
+            'Update Room',
+            f'Room {room.room_number} updated'
+        )
+
         flash('Room updated successfully', 'success')
-        return redirect(url_for('rooms'))
 
-    current_booking = None
-    if room.status == 'occupied':
-        current_booking = Booking.query.filter_by(room_id=room.id, status='checked_in').first()
+        return redirect(
+            url_for('room_detail', room_id=room.id)
+        )
 
-    return render_template('room_detail.html', room=room, form=form, current_booking=current_booking)
+    # Get normal booking history for this room.
+    normal_history = Booking.query.filter_by(
+        room_id=room.id
+    ).all()
+
+    # Get custom multi-room booking history.
+    custom_history = Booking.query.join(
+        BookingRoom,
+        BookingRoom.booking_id == Booking.id
+    ).filter(
+        BookingRoom.room_id == room.id
+    ).all()
+
+    # Combine both histories without duplicates.
+    room_booking_history = {
+        booking.id: booking
+        for booking in normal_history + custom_history
+    }.values()
+
+    # Latest booking first.
+    room_booking_history = sorted(
+        room_booking_history,
+        key=lambda booking: booking.created_at or datetime.min,
+        reverse=True
+    )
+
+    return render_template(
+        'room_detail.html',
+        room=room,
+        form=form,
+        current_booking=current_booking,
+        room_booking_history=room_booking_history
+    )
 
 
 @app.route('/rooms/<int:room_id>/status', methods=['POST'])
@@ -1985,8 +2140,7 @@ def checkout(booking_id):
             if payment.payment_status == 'pending':
                 payment.payment_status = 'completed'
 
-        if room:
-            room.status = 'cleaning'
+        release_booking_rooms(booking)
 
         if not booking.invoice:
             invoice = Invoice(
@@ -2015,19 +2169,87 @@ def cancel_booking(booking_id):
     booking = db.get_or_404(Booking, booking_id)
 
     if booking.status == 'checked_out':
-        return jsonify({'success': False, 'error': 'Cannot cancel checked-out booking'})
+        return jsonify({
+            'success': False,
+            'error': 'Cannot cancel checked-out booking'
+        }), 400
 
-    if booking.room_id:
-        room = db.session.get(Room, booking.room_id)
-        if room:
-            room.status = 'available'
+    if booking.status == 'cancelled':
+        return jsonify({
+            'success': False,
+            'error': 'Booking is already cancelled'
+        }), 400
+
+    release_booking_rooms(booking)
 
     booking.status = 'cancelled'
+
     db.session.commit()
 
-    log_activity('Cancel Booking', f'Booking {booking.booking_id} cancelled')
+    log_activity(
+        'Cancel Booking',
+        f'Booking {booking.booking_id} cancelled'
+    )
+
     return jsonify({'success': True})
 
+@app.route('/bookings/<int:booking_id>/delete', methods=['POST'])
+@login_required
+@admin_required
+def delete_booking(booking_id):
+    booking = db.get_or_404(Booking, booking_id)
+
+    booking_number = booking.booking_id
+
+    # Release all rooms if this booking is still active.
+    if booking.status == 'checked_in':
+        release_booking_rooms(booking)
+
+    # Remove invoice record, if present.
+    if booking.invoice:
+        db.session.delete(booking.invoice)
+
+    # Remove payment records.
+    Payment.query.filter_by(
+        booking_id=booking.id
+    ).delete(synchronize_session=False)
+
+    # Remove extra charges.
+    ExtraCharge.query.filter_by(
+        booking_id=booking.id
+    ).delete(synchronize_session=False)
+
+    # Detach accompanying persons without deleting customer records.
+    AccompanyingPerson.query.filter_by(
+        booking_id=booking.id
+    ).update(
+        {'booking_id': None},
+        synchronize_session=False
+    )
+
+    # Remove custom room associations.
+    for booking_room in list(booking.custom_rooms):
+        db.session.delete(booking_room)
+
+    customer = db.session.get(Customer, booking.customer_id)
+
+    if customer and customer.total_stays and customer.total_stays > 0:
+        customer.total_stays -= 1
+
+    db.session.delete(booking)
+    db.session.commit()
+
+    log_activity(
+        'Delete Booking',
+        f'Booking {booking_number} permanently deleted'
+    )
+
+    flash(
+        f'Booking {booking_number} deleted successfully.',
+        'success'
+    )
+
+    return redirect(url_for('bookings'))
 
 @app.route('/bookings/<int:booking_id>/edit', methods=['GET', 'POST'])
 @login_required

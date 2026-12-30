@@ -1,155 +1,400 @@
+
 {% extends "base.html" %}
 
 {% block title %}Room {{ room.room_number }} - {{ hotel.name }}{% endblock %}
 {% block page_title %}Room {{ room.room_number }}{% endblock %}
 
 {% block content %}
-<div class="row" style="display: grid; grid-template-columns: 1fr 1fr; gap: 25px;">
+
+<style>
+    .room-detail-layout {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 25px;
+        align-items: start;
+    }
+
+    .room-status-display {
+        display: inline-block;
+        padding: 10px 24px;
+        border-radius: 30px;
+        font-size: 14px;
+        font-weight: 700;
+        text-transform: uppercase;
+    }
+
+    .room-status-display.available {
+        color: #15803d;
+        background: #dcfce7;
+    }
+
+    .room-status-display.occupied {
+        color: #dc2626;
+        background: #fee2e2;
+    }
+
+    .room-status-display.cleaning {
+        color: #b45309;
+        background: #fef3c7;
+    }
+
+    .room-status-display.maintenance {
+        color: #7c3aed;
+        background: #ede9fe;
+    }
+
+    .room-info-box {
+        background: var(--gray-50);
+        padding: 16px;
+        border-radius: 8px;
+        margin-top: 18px;
+    }
+
+    .room-info-box p {
+        margin: 0 0 10px;
+    }
+
+    .room-info-box p:last-child {
+        margin-bottom: 0;
+    }
+
+    .room-action-buttons {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+
+    @media (max-width: 900px) {
+        .room-detail-layout {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    @media (max-width: 600px) {
+        .room-action-buttons {
+            flex-direction: column;
+        }
+
+        .room-action-buttons .btn {
+            width: 100%;
+            text-align: center;
+        }
+    }
+</style>
+
+{% set display_status = 'occupied' if current_booking else room.status %}
+
+<div class="room-detail-layout">
+
+    <!-- LEFT: ROOM DETAILS -->
     <div>
         <div class="card">
+
             <div class="card-header">
                 <h3 class="card-title">Room Details</h3>
-                <a href="{{ url_for('rooms') }}" class="btn btn-sm btn-outline">
+
+                <a href="{{ url_for('rooms') }}"
+                   class="btn btn-sm btn-outline">
                     <i class="fas fa-arrow-left"></i> Back
                 </a>
             </div>
+
             <div class="card-body">
+
                 <form method="POST">
                     {{ form.hidden_tag() }}
-                    
+
                     <div class="form-group">
                         <label class="form-label">Room Number</label>
-                        <input type="text" class="form-control" value="{{ room.room_number }}" disabled>
+                        <input type="text"
+                               class="form-control"
+                               value="{{ room.room_number }}"
+                               disabled>
                     </div>
-                    
-                    <div class="form-row">
-                        <div class="form-group">
-                            <label class="form-label">Room Type</label>
-                            {{ form.room_type(class="form-control form-select") }}
-                        </div>
-                        <div class="form-group">
-                            <label class="form-label">Price per Night</label>
-                            {{ form.price_per_night(class="form-control", type="number", step="0.01") }}
-                        </div>
-                    </div>
-                    
+
                     <div class="form-group">
-                        <label class="form-label">Status</label>
-                        {{ form.status(class="form-control form-select") }}
+                        <label class="form-label">Room Type</label>
+                        {{ form.room_type(class="form-control form-select") }}
                     </div>
-                    
+
                     <div class="form-group">
                         <label class="form-label">Floor</label>
-                        <input type="text" class="form-control" value="Floor {{ room.floor }}" disabled>
+                        <input type="text"
+                               class="form-control"
+                               value="Floor {{ room.floor }}"
+                               disabled>
                     </div>
-                    
+
+                    <div class="form-group">
+                        <label class="form-label">Room Status</label>
+
+                        {% if current_booking %}
+
+                            <input type="hidden"
+                                   name="status"
+                                   value="occupied">
+
+                            <input type="text"
+                                   class="form-control"
+                                   value="Occupied"
+                                   disabled>
+
+                            <small style="color: var(--gray-500);">
+                                This room has an active booking. Its status
+                                will change automatically after checkout.
+                            </small>
+
+                        {% else %}
+
+                            {{ form.status(class="form-control form-select") }}
+
+                        {% endif %}
+                    </div>
+
                     <div class="form-group">
                         <label class="form-label">Amenities</label>
-                        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+
+                        <div style="display:flex; gap:8px; flex-wrap:wrap;">
                             {% for amenity in room.get_amenities_list() %}
-                            <span class="badge badge-primary">{{ amenity }}</span>
+
+                                <span class="badge badge-primary">
+                                    {{ amenity }}
+                                </span>
+
+                            {% else %}
+
+                                <span style="color:var(--gray-500);">
+                                    No amenities added.
+                                </span>
+
                             {% endfor %}
                         </div>
                     </div>
-                    
+
                     <button type="submit" class="btn btn-primary">
                         <i class="fas fa-save"></i> Update Room
                     </button>
+
                 </form>
+
             </div>
         </div>
     </div>
-    
+
+
+    <!-- RIGHT: CURRENT STATUS AND BOOKING HISTORY -->
     <div>
+
+        <!-- CURRENT STATUS -->
         <div class="card">
+
             <div class="card-header">
                 <h3 class="card-title">Current Status</h3>
             </div>
+
             <div class="card-body">
-                <div style="text-align: center; padding: 30px;">
-                    <div class="room-status-badge {{ room.status }}" style="font-size: 14px; padding: 10px 20px; display: inline-block;">
-                        {{ room.status|title }}
-                    </div>
-                    
+
+                <div style="text-align:center; padding:25px 15px;">
+
+                    <span class="room-status-display {{ display_status }}">
+                        {{ display_status|replace('_', ' ')|title }}
+                    </span>
+
                     {% if current_booking %}
-                    <div style="margin-top: 25px; text-align: left;">
-                        <h4 style="margin-bottom: 15px; color: var(--primary);">Current Guest</h4>
-                        <div style="background: var(--gray-50); padding: 15px; border-radius: 8px;">
-                            <p><strong>Name:</strong> {{ current_booking.customer.name }}</p>
-                            <p><strong>Phone:</strong> {{ current_booking.customer.phone }}</p>
-                            <p><strong>Booking ID:</strong> <span class="text-mono">{{ current_booking.booking_id }}</span></p>
-                            <p><strong>Check-in:</strong> {{ current_booking.check_in.strftime('%d %b %Y') }}</p>
-                            <p><strong>Check-out:</strong> {{ current_booking.check_out.strftime('%d %b %Y') }}</p>
-                            <p><strong>Nights:</strong> {{ current_booking.stay_duration }}</p>
-                            <p><strong>Room Charge:</strong> Rs. {{ current_booking.room_charge|int }}</p>
+
+                        <div style="margin-top:25px; text-align:left;">
+
+                            <h4 style="margin-bottom:15px; color:var(--primary);">
+                                Current Guest
+                            </h4>
+
+                            <div class="room-info-box">
+
+                                <p>
+                                    <strong>Name:</strong>
+                                    {{ current_booking.customer.name if current_booking.customer else 'N/A' }}
+                                </p>
+
+                                <p>
+                                    <strong>Phone:</strong>
+                                    {{ current_booking.customer.phone if current_booking.customer else 'N/A' }}
+                                </p>
+
+                                <p>
+                                    <strong>Booking ID:</strong>
+                                    <span class="text-mono">
+                                        {{ current_booking.booking_id }}
+                                    </span>
+                                </p>
+
+                                <p>
+                                    <strong>Booking Type:</strong>
+                                    {{ current_booking.booking_category|title }}
+                                </p>
+
+                                <p>
+                                    <strong>Check-in:</strong>
+                                    {{ current_booking.actual_check_in.strftime('%d %b %Y, %I:%M %p') if current_booking.actual_check_in else current_booking.check_in.strftime('%d %b %Y, %I:%M %p') }}
+                                </p>
+
+                                <p>
+                                    <strong>Expected Check-out:</strong>
+                                    {{ current_booking.check_out.strftime('%d %b %Y, %I:%M %p') }}
+                                </p>
+
+                            </div>
+
+                            <div class="room-action-buttons" style="margin-top:15px;">
+
+                                <a href="{{ url_for('checkout', booking_id=current_booking.id) }}"
+                                   class="btn btn-success">
+                                    <i class="fas fa-sign-out-alt"></i>
+                                    Process Check-out
+                                </a>
+
+                                <a href="{{ url_for('booking_detail', booking_id=current_booking.id) }}"
+                                   class="btn btn-outline">
+                                    <i class="fas fa-eye"></i>
+                                    View Booking
+                                </a>
+
+                            </div>
+
                         </div>
-                        
-                        <div style="margin-top: 15px;">
-                            <a href="{{ url_for('checkout', booking_id=current_booking.id) }}" class="btn btn-success">
-                                <i class="fas fa-sign-out-alt"></i> Process Check-out
-                            </a>
-                        </div>
-                    </div>
+
                     {% else %}
-                    <div style="margin-top: 25px;">
-                        <p style="color: var(--gray-500);">No active booking for this room.</p>
-                        {% if room.status == 'available' %}
-                        <a href="{{ url_for('new_booking') }}" class="btn btn-primary" style="margin-top: 10px;">
-                            <i class="fas fa-user-plus"></i> New Check-in
-                        </a>
-                        {% endif %}
-                    </div>
+
+                        <div style="margin-top:25px;">
+
+                            <p style="color:var(--gray-500);">
+                                No active booking for this room.
+                            </p>
+
+                            {% if room.status == 'available' %}
+
+                                <a href="{{ url_for('new_booking', category='normal') }}"
+                                   class="btn btn-primary"
+                                   style="margin-top:10px;">
+                                    <i class="fas fa-user-plus"></i>
+                                    New Check-in
+                                </a>
+
+                            {% endif %}
+
+                        </div>
+
                     {% endif %}
+
                 </div>
+
             </div>
         </div>
-        
-        <div class="card" style="margin-top: 25px;">
+
+
+        <!-- BOOKING HISTORY -->
+        <div class="card" style="margin-top:25px;">
+
             <div class="card-header">
                 <h3 class="card-title">Booking History</h3>
             </div>
-            <div class="card-body" style="padding: 0;">
-                {% if room.bookings %}
-                <div class="table-wrapper">
-                    <table class="data-table">
-                        <thead>
-                            <tr>
-                                <th>Booking ID</th>
-                                <th>Customer</th>
-                                <th>Check-in</th>
-                                <th>Status</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% set sorted_bookings = room.bookings|sort(attribute='created_at', reverse=True) %}
-                            {% for booking in sorted_bookings %}
-                            {% if loop.index <= 5 %}
-                            <tr>
-                                <td class="text-mono">
-                                    <a href="{{ url_for('booking_detail', booking_id=booking.id) }}">
-                                        {{ booking.booking_id }}
-                                    </a>
-                                </td>
-                                <td>{{ booking.customer.name }}</td>
-                                <td>{{ booking.check_in.strftime('%d %b %Y') }}</td>
-                                <td>
-                                    <span class="badge badge-{{ 'success' if booking.status == 'checked_in' else 'info' if booking.status == 'checked_out' else 'danger' }}">
-                                        {{ booking.status|replace('_', ' ')|title }}
-                                    </span>
-                                </td>
-                            </tr>
-                            {% endif %}
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
+
+            <div class="card-body" style="padding:0;">
+
+                {% if room_booking_history %}
+
+                    <div class="table-wrapper">
+
+                        <table class="data-table">
+
+                            <thead>
+                                <tr>
+                                    <th>Booking ID</th>
+                                    <th>Customer</th>
+                                    <th>Type</th>
+                                    <th>Check-in</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+
+                            <tbody>
+
+                                {% for booking in room_booking_history %}
+
+                                    <tr>
+
+                                        <td class="text-mono">
+                                            <a href="{{ url_for('booking_detail', booking_id=booking.id) }}">
+                                                {{ booking.booking_id }}
+                                            </a>
+                                        </td>
+
+                                        <td>
+                                            {{ booking.customer.name if booking.customer else 'N/A' }}
+                                        </td>
+
+                                        <td>
+                                            {{ booking.booking_category|title }}
+                                        </td>
+
+                                        <td>
+                                            {{ booking.check_in.strftime('%d %b %Y') }}
+                                        </td>
+
+                                        <td>
+
+                                            {% if booking.status == 'checked_in' %}
+
+                                                <span class="badge badge-info">
+                                                    Checked In
+                                                </span>
+
+                                            {% elif booking.status == 'checked_out' %}
+
+                                                <span class="badge badge-success">
+                                                    Checked Out
+                                                </span>
+
+                                            {% elif booking.status == 'cancelled' %}
+
+                                                <span class="badge badge-danger">
+                                                    Cancelled
+                                                </span>
+
+                                            {% else %}
+
+                                                <span class="badge badge-warning">
+                                                    {{ booking.status|replace('_', ' ')|title }}
+                                                </span>
+
+                                            {% endif %}
+
+                                        </td>
+
+                                    </tr>
+
+                                {% endfor %}
+
+                            </tbody>
+
+                        </table>
+
+                    </div>
+
                 {% else %}
-                <div class="empty-state" style="padding: 30px;">
-                    <p style="color: var(--gray-400);">No booking history</p>
-                </div>
+
+                    <div class="empty-state" style="padding:30px;">
+                        <p style="color:var(--gray-400);">
+                            No booking history.
+                        </p>
+                    </div>
+
                 {% endif %}
+
             </div>
         </div>
+
     </div>
+
 </div>
+
 {% endblock %}

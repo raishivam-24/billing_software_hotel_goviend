@@ -3,6 +3,184 @@
 {% block title %}Invoice - {{ hotel.name }}{% endblock %}
 {% block page_title %}Invoice {{ invoice.invoice_number }}{% endblock %}
 
+{% block extra_css %}
+<style>
+@media print {
+
+    @page {
+        size: A4 portrait;
+        margin: 7mm;
+    }
+
+    html, body {
+        margin: 0 !important;
+        padding: 0 !important;
+        background: white !important;
+        font-size: 9px !important;
+    }
+
+    /* Hide dashboard layout and navigation */
+    .sidebar,
+    .topbar,
+    .navbar,
+    .no-print,
+    .footer,
+    button {
+        display: none !important;
+    }
+
+    /* Invoice container */
+    .invoice-box {
+        width: 100% !important;
+        max-width: none !important;
+        margin: 0 !important;
+        padding: 4mm !important;
+        box-shadow: none !important;
+        border: none !important;
+        overflow: visible !important;
+        box-sizing: border-box !important;
+    }
+
+    /* Header */
+    .invoice-header {
+        margin-bottom: 8px !important;
+        padding-bottom: 7px !important;
+        gap: 8px !important;
+    }
+
+    .invoice-logo img {
+        max-height: 65px !important;
+        max-width: 65px !important;
+    }
+
+    .invoice-logo h2 {
+        font-size: 17px !important;
+        margin: 0 0 3px !important;
+    }
+
+    .invoice-logo p,
+    .invoice-meta p {
+        font-size: 8px !important;
+        margin: 2px 0 !important;
+    }
+
+    .invoice-title h1 {
+        font-size: 22px !important;
+        margin: 0 0 4px !important;
+    }
+
+    .invoice-title img {
+        max-height: 48px !important;
+        max-width: 48px !important;
+    }
+
+    /* Customer and booking information */
+    .invoice-info {
+        display: grid !important;
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        gap: 10px !important;
+        margin: 8px 0 !important;
+    }
+
+    .invoice-section h4 {
+        font-size: 9px !important;
+        margin: 0 0 4px !important;
+    }
+
+    .invoice-section p {
+        font-size: 8px !important;
+        line-height: 1.25 !important;
+        margin: 2px 0 !important;
+        overflow-wrap: anywhere !important;
+    }
+
+    /* Accompanying persons */
+    .invoice-box > div:not(.invoice-info):has(> h4) {
+        margin-bottom: 8px !important;
+    }
+
+    /* Invoice items */
+    .invoice-table {
+        width: 100% !important;
+        margin: 7px 0 !important;
+        border-collapse: collapse !important;
+        font-size: 8px !important;
+    }
+
+    .invoice-table th,
+    .invoice-table td {
+        padding: 5px 6px !important;
+        line-height: 1.2 !important;
+    }
+
+    .invoice-table tr {
+        page-break-inside: avoid !important;
+    }
+
+    /* Totals */
+    .invoice-totals {
+        margin-top: 5px !important;
+        margin-bottom: 5px !important;
+    }
+
+    .invoice-totals table {
+        font-size: 8px !important;
+        line-height: 1.2 !important;
+    }
+
+    .invoice-totals td {
+        padding: 3px 5px !important;
+    }
+
+    /* Thank-you and terms */
+    .invoice-footer {
+        margin-top: 9px !important;
+        padding: 7px 0 !important;
+        line-height: 1.2 !important;
+        text-align: center !important;
+    }
+
+    .invoice-footer p {
+        font-size: 8px !important;
+        margin: 3px 0 !important;
+    }
+
+    /* Signature section */
+    .invoice-box > div[style*="margin-top: 40px"] {
+        margin-top: 12px !important;
+        padding-top: 8px !important;
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+    }
+
+    .invoice-box > div[style*="margin-top: 40px"] > div {
+        width: 45% !important;
+    }
+
+    .invoice-box > div[style*="margin-top: 40px"] > div > div {
+        height: 32px !important;
+        width: 160px !important;
+        max-width: 100% !important;
+    }
+
+    .invoice-box > div[style*="margin-top: 40px"] p {
+        font-size: 8px !important;
+        margin-top: 3px !important;
+        margin-bottom: 3px !important;
+    }
+
+    /* Avoid splitting invoice sections */
+    .invoice-header,
+    .invoice-info,
+    .invoice-footer,
+    .invoice-totals {
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+    }
+}
+</style>
+{% endblock %}
+
 {% block content %}
 <div class="invoice-box">
     <div class="invoice-header">

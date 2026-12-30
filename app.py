@@ -2311,6 +2311,23 @@ def invoice_detail(invoice_id):
                            customer=customer, payment_summary=payment_summary)
 
 
+@app.route('/invoices/<int:invoice_id>/print')
+@login_required
+def print_invoice_page(invoice_id):
+    invoice = db.get_or_404(Invoice, invoice_id)
+    booking = db.session.get(Booking, invoice.booking_id)
+    room = db.session.get(Room, booking.room_id) if booking.room_id else None
+    customer = db.session.get(Customer, booking.customer_id)
+
+    return render_template(
+        'print_invoice.html',
+        invoice=invoice,
+        booking=booking,
+        room=room,
+        customer=customer,
+        hotel=hotel
+    )
+
 @app.route('/invoices/<int:invoice_id>/download')
 @login_required
 def download_invoice(invoice_id):

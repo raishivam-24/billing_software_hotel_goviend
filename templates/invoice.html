@@ -434,9 +434,11 @@
     </div>
     
     <div style="text-align: center; margin-top: 30px;" class="no-print">
-        <button onclick="printInvoice()" class="btn btn-primary">
-            <i class="fas fa-print"></i> Print Invoice
-        </button>
+        <a href="{{ url_for('print_invoice_page', invoice_id=invoice.id) }}"
+   target="_blank"
+   class="btn btn-primary">
+    <i class="fas fa-print"></i> Print Invoice
+</a>
         <a href="{{ url_for('download_invoice', invoice_id=invoice.id) }}" class="btn btn-success">
             <i class="fas fa-download"></i> Download PDF
         </a>

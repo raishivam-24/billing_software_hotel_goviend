@@ -1,0 +1,464 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Invoice - {{ invoice.invoice_number }}</title>
+
+    <style>
+        @page {
+            size: A4 portrait;
+            margin: 12mm;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            background: #fff;
+            color: #111;
+            font-family: Arial, Helvetica, sans-serif;
+            font-size: 10px;
+        }
+
+        .invoice {
+            width: 100%;
+            max-width: 800px;
+            margin: 20px auto;
+            padding: 12px;
+            background: #fff;
+        }
+
+        .header {
+            display: grid;
+            grid-template-columns: 65px 1fr 160px 60px;
+            align-items: start;
+            gap: 10px;
+            border-bottom: 2px solid #172b49;
+            padding-bottom: 12px;
+        }
+
+        .logo {
+            width: 60px;
+            height: 60px;
+            object-fit: contain;
+        }
+
+        .hotel-name {
+            font-family: Georgia, serif;
+            font-size: 21px;
+            font-weight: bold;
+            color: #172b49;
+            margin-bottom: 5px;
+        }
+
+        .hotel-details p,
+        .invoice-meta p {
+            margin: 3px 0;
+            font-size: 9px;
+        }
+
+        .invoice-title {
+            text-align: right;
+            font-family: Georgia, serif;
+            font-size: 25px;
+            font-weight: bold;
+        }
+
+        .qr {
+            width: 55px;
+            height: 55px;
+            object-fit: contain;
+        }
+
+        .info-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1.15fr;
+            gap: 18px;
+            margin-top: 18px;
+            min-height: 110px;
+        }
+
+        .section-title {
+            font-family: Georgia, serif;
+            font-size: 11px;
+            font-weight: bold;
+            margin-bottom: 7px;
+        }
+
+        .info p {
+            margin: 4px 0;
+            line-height: 1.3;
+        }
+
+        .items {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+
+        .items th {
+            text-align: left;
+            border-bottom: 2px solid #111;
+            padding: 9px 5px;
+            font-size: 9px;
+        }
+
+        .items td {
+            border-bottom: 1px solid #ccc;
+            padding: 9px 5px;
+            font-size: 9px;
+        }
+
+        .items th:nth-child(n+3),
+        .items td:nth-child(n+3) {
+            text-align: right;
+        }
+
+        .summary {
+            width: 310px;
+            margin: 15px 0 0 auto;
+            border-collapse: collapse;
+        }
+
+        .summary td {
+            padding: 6px;
+            font-size: 10px;
+        }
+
+        .summary td:last-child {
+            text-align: right;
+        }
+
+        .grand-total {
+            border-top: 1px solid #111;
+            font-weight: bold;
+        }
+
+        .payment-status {
+            font-weight: bold;
+        }
+
+        .paid {
+            color: #16834a;
+        }
+
+        .due {
+            color: #c0392b;
+        }
+
+        .thank-you {
+            text-align: center;
+            margin-top: 24px;
+            padding-top: 12px;
+            border-top: 1px solid #ddd;
+            font-weight: bold;
+            font-size: 11px;
+        }
+
+        .terms {
+            text-align: center;
+            font-size: 9px;
+            margin-top: 8px;
+        }
+
+        .signatures {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 60px;
+            margin-top: 65px;
+        }
+
+        .signature {
+            text-align: center;
+            font-size: 9px;
+        }
+
+        .signature-line {
+            border-top: 1px solid #111;
+            margin-top: 45px;
+            padding-top: 6px;
+        }
+
+        .toolbar {
+            text-align: center;
+            margin: 15px;
+        }
+
+        .print-btn {
+            padding: 10px 22px;
+            background: #172b49;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        @media print {
+            body {
+                font-size: 9px;
+            }
+
+            .invoice {
+                margin: 0;
+                padding: 0;
+                max-width: none;
+            }
+
+            .toolbar {
+                display: none !important;
+            }
+
+            .header,
+            .info-grid,
+            .items,
+            .summary,
+            .thank-you,
+            .signatures {
+                break-inside: avoid;
+                page-break-inside: avoid;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="toolbar">
+    <button class="print-btn" onclick="window.print()">
+        Print Invoice
+    </button>
+</div>
+
+<div class="invoice">
+
+    <!-- HOTEL HEADER -->
+    <div class="header">
+
+        <div>
+            {% if url_for('static', filename='logo.png') %}
+                <img class="logo"
+                     src="{{ url_for('static', filename='logo.png') }}"
+                     alt="Hotel Logo">
+            {% endif %}
+        </div>
+
+        <div class="hotel-details">
+            <div class="hotel-name">
+                {{ hotel.name if hotel is defined else 'HOTEL SHRI GOVIND' }}
+            </div>
+
+            <p>{{ hotel.address if hotel is defined else '' }}</p>
+            <p>{{ hotel.phone if hotel is defined else '' }}</p>
+        </div>
+
+        <div class="invoice-meta">
+            <div class="invoice-title">INVOICE</div>
+            <p><strong>{{ invoice.invoice_number }}</strong></p>
+            <p>Date: {{ invoice.generated_at.strftime('%d %b %Y, %I:%M %p') }}</p>
+        </div>
+
+        <div>
+            <img class="qr"
+                 src="{{ url_for('static', filename='real_scanner.jpeg') }}"
+                 alt="Payment QR">
+        </div>
+
+    </div>
+
+
+    <!-- CUSTOMER AND BOOKING INFORMATION -->
+    <div class="info-grid">
+
+        <div class="info">
+            <div class="section-title">BILL TO</div>
+
+            <p><strong>{{ booking.billing_name or (customer.name if customer else 'Guest') }}</strong></p>
+
+            {% if booking.company_gst %}
+                <p>GST: {{ booking.company_gst }}</p>
+            {% endif %}
+
+            <p>{{ booking.company_address or (customer.address if customer else '') }}</p>
+        </div>
+
+
+        <div class="info">
+            <div class="section-title">GUEST DETAILS</div>
+
+            <p><strong>{{ customer.name if customer else 'Guest' }}</strong></p>
+            <p>{{ customer.phone if customer else '-' }}</p>
+            <p>{{ customer.address if customer else '' }}</p>
+        </div>
+
+
+        <div class="info">
+            <div class="section-title">BOOKING DETAILS</div>
+
+            <p><strong>Booking ID:</strong> {{ booking.booking_id }}</p>
+
+            <p><strong>Purpose:</strong> {{ booking.purpose_of_visit or '-' }}</p>
+
+            <p>
+                <strong>Room:</strong>
+                {% if booking.booking_category == 'custom' %}
+                    {{ booking.custom_title or 'Custom Booking' }}
+                {% elif room %}
+                    {{ room.room_number }} - {{ room.room_type }}
+                {% else %}
+                    Custom / Event
+                {% endif %}
+            </p>
+
+            <p><strong>Persons:</strong> {{ booking.number_of_persons or 1 }}</p>
+
+            <p>
+                <strong>Check-in:</strong>
+                {{ (booking.actual_check_in or booking.check_in).strftime('%d %b %Y, %I:%M %p') }}
+            </p>
+
+            <p>
+                <strong>Check-out:</strong>
+                {{ (booking.actual_check_out or booking.check_out).strftime('%d %b %Y, %I:%M %p') }}
+            </p>
+
+            <p><strong>Nights:</strong> {{ booking.stay_duration or 1 }}</p>
+        </div>
+
+    </div>
+
+
+    <!-- INVOICE ITEMS -->
+    <table class="items">
+        <thead>
+            <tr>
+                <th>S.NO</th>
+                <th>DESCRIPTION</th>
+                <th>NIGHTS/QTY</th>
+                <th>AMOUNT</th>
+                <th>DISCOUNT</th>
+                <th>TOTAL</th>
+            </tr>
+        </thead>
+
+        <tbody>
+
+            {% set duration = booking.stay_duration or 1 %}
+
+            {% if booking.booking_category == 'custom' %}
+                {% set description = booking.custom_title or 'Custom Booking' %}
+                {% set amount = (booking.custom_rate or 0)|float * duration %}
+            {% elif booking.booking_category == 'wedding' %}
+                {% set description = booking.wedding_package or 'Custom Package' %}
+                {% set amount = (booking.room_charge or 0)|float %}
+            {% elif room %}
+                {% set description = 'Room Charge (' ~ room.room_number ~ ')' %}
+                {% set amount = (room.price_per_night or 0)|float * duration %}
+            {% else %}
+                {% set description = 'Booking Charge' %}
+                {% set amount = (booking.room_charge or 0)|float %}
+            {% endif %}
+
+            <tr>
+                <td>1</td>
+                <td>{{ description }}</td>
+                <td>{{ duration }}</td>
+                <td>Rs. {{ "%.2f"|format(amount) }}</td>
+                <td>Rs. {{ "%.2f"|format((booking.discount or 0)|float) }}</td>
+                <td>Rs. {{ "%.2f"|format(amount - (booking.discount or 0)|float) }}</td>
+            </tr>
+
+            {% if (booking.extra_person_charges or 0)|float > 0 %}
+            <tr>
+                <td>2</td>
+                <td>Extra Person Charges</td>
+                <td>1</td>
+                <td>Rs. {{ "%.2f"|format(booking.extra_person_charges|float) }}</td>
+                <td>-</td>
+                <td>Rs. {{ "%.2f"|format(booking.extra_person_charges|float) }}</td>
+            </tr>
+            {% endif %}
+
+            {% for charge in booking.extra_charges_list %}
+            <tr>
+                <td>{{ loop.index + 2 }}</td>
+                <td>{{ charge.description or charge.charge_type }}</td>
+                <td>{{ charge.quantity or 1 }}</td>
+                <td>Rs. {{ "%.2f"|format(charge.amount|float) }}</td>
+                <td>-</td>
+                <td>Rs. {{ "%.2f"|format(charge.amount|float) }}</td>
+            </tr>
+            {% endfor %}
+
+        </tbody>
+    </table>
+
+
+    <!-- PAYMENT SUMMARY -->
+    <table class="summary">
+
+        <tr class="grand-total">
+            <td>Grand Total:</td>
+            <td>Rs. {{ "%.2f"|format(payment_summary.total|float) }}</td>
+        </tr>
+
+        <tr>
+            <td>Amount Received:</td>
+            <td>Rs. {{ "%.2f"|format(payment_summary.received|float) }}</td>
+        </tr>
+
+        <tr>
+            <td>Balance Due:</td>
+            <td>Rs. {{ "%.2f"|format(payment_summary.due|float) }}</td>
+        </tr>
+
+        <tr>
+            <td>Payment Status:</td>
+            <td class="payment-status">
+                {{ payment_summary.status }}
+            </td>
+        </tr>
+
+    </table>
+
+
+    <!-- FOOTER -->
+    <div class="thank-you">
+        Thank you for staying with us!
+    </div>
+
+    <div class="terms">
+        <strong>Terms:</strong>
+        Check-out time is 12:00 PM. Late checkout charges apply after that.
+    </div>
+
+
+    <!-- SIGNATURES -->
+    <div class="signatures">
+
+        <div class="signature">
+            Guest Signature
+
+            <div class="signature-line">
+                {{ customer.name if customer else 'Guest' }}
+            </div>
+        </div>
+
+        <div class="signature">
+            <strong>For HOTEL SHRI GOVIND</strong>
+
+            <div class="signature-line">
+                <strong>Authorised Signatory</strong><br>
+                Akshay Shukla
+            </div>
+        </div>
+
+    </div>
+
+</div>
+
+</body>
+</html>

@@ -876,7 +876,7 @@ def create_pdf_invoice(invoice, booking, customer, room):
         ('LEFTPADDING', (0, 0), (-1, -1), 3),
         ('RIGHTPADDING', (0, 0), (-1, -1), 3),
         ('TOPPADDING', (0, 0), (-1, -1), 3),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 10),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 5),
         ('LINEBELOW', (0, 0), (-1, -1), 1.5, colors.black)
     ]))
 
@@ -1001,8 +1001,8 @@ def create_pdf_invoice(invoice, booking, customer, room):
         ('VALIGN', (0, 0), (-1, -1), 'TOP'),
         ('LEFTPADDING', (0, 0), (-1, -1), 5),
         ('RIGHTPADDING', (0, 0), (-1, -1), 9),
-        ('TOPPADDING', (0, 0), (-1, -1), 5),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 5)
+        ('TOPPADDING', (0, 0), (-1, -1), 3),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 3)
     ]))
 
     elements.append(info)
@@ -1117,7 +1117,7 @@ def create_pdf_invoice(invoice, booking, customer, room):
     ]))
 
     elements.append(item_table)
-    elements.append(Spacer(1, 20))
+    elements.append(Spacer(1, 9))
 
     # ------------------------------------------------
     # PAYMENT SUMMARY
@@ -1166,7 +1166,7 @@ def create_pdf_invoice(invoice, booking, customer, room):
     ]))
 
     elements.append(totals)
-    elements.append(Spacer(1, 20))
+    elements.append(Spacer(1, 9))
 
     # ------------------------------------------------
     # FOOTER

@@ -699,7 +699,7 @@ def create_pdf_invoice(invoice, booking, customer, room):
 
     from xml.sax.saxutils import escape
     from reportlab.lib.units import mm
-    from reportlab.platypus import KeepTogether, KeepInFrame
+    from reportlab.platypus import KeepInFrame
 
     buffer = BytesIO()
 
@@ -713,8 +713,8 @@ def create_pdf_invoice(invoice, booking, customer, room):
         pagesize=A4,
         leftMargin=LEFT_MARGIN,
         rightMargin=RIGHT_MARGIN,
-        topMargin=15 * mm,
-        bottomMargin=15 * mm
+        topMargin=12 * mm,
+        bottomMargin=12 * mm
     )
 
     elements = []
@@ -881,7 +881,7 @@ def create_pdf_invoice(invoice, booking, customer, room):
     ]))
 
     elements.append(header)
-    elements.append(Spacer(1, 12))
+    elements.append(Spacer(1, 7))
 
     # ------------------------------------------------
     # CUSTOMER AND BOOKING DETAILS
@@ -1006,7 +1006,7 @@ def create_pdf_invoice(invoice, booking, customer, room):
     ]))
 
     elements.append(info)
-    elements.append(Spacer(1, 20))
+    elements.append(Spacer(1, 9))
 
     # ------------------------------------------------
     # INVOICE ITEMS
@@ -1112,8 +1112,8 @@ def create_pdf_invoice(invoice, booking, customer, room):
         ('ALIGN', (2, 0), (-1, -1), 'RIGHT'),
         ('LEFTPADDING', (0, 0), (-1, -1), 3),
         ('RIGHTPADDING', (0, 0), (-1, -1), 3),
-        ('TOPPADDING', (0, 0), (-1, -1), 8),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 8)
+        ('TOPPADDING', (0, 0), (-1, -1), 4),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 4)
     ]))
 
     elements.append(item_table)
@@ -1159,8 +1159,8 @@ def create_pdf_invoice(invoice, booking, customer, room):
         ('ALIGN', (0, 0), (-1, -1), 'RIGHT'),
         ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
         ('LINEABOVE', (0, 0), (-1, 0), 1, colors.black),
-        ('TOPPADDING', (0, 0), (-1, -1), 6),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
+        ('TOPPADDING', (0, 0), (-1, -1), 3),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
         ('LEFTPADDING', (0, 0), (-1, -1), 5),
         ('RIGHTPADDING', (0, 0), (-1, -1), 5)
     ]))
@@ -1183,7 +1183,7 @@ def create_pdf_invoice(invoice, booking, customer, room):
                 leading=14
             )
         ),
-        Spacer(1, 5),
+        Spacer(1, 3),
         Paragraph(
             '<b>Terms:</b> Check-out time is 12:00 PM. '
             'Late checkout charges apply after that.',
@@ -1212,7 +1212,7 @@ def create_pdf_invoice(invoice, booking, customer, room):
         ('BOTTOMPADDING', (0, 0), (-1, -1), 0)
     ]))
     elements.append(footer_block)
-    elements.append(Spacer(1, 38))
+    elements.append(Spacer(1, 18))
 
     signature = Table(
         [
@@ -1261,7 +1261,7 @@ def create_pdf_invoice(invoice, booking, customer, room):
     # Force the complete invoice into one printable A4 page.
     # KeepInFrame shrinks the layout only when its natural height exceeds
     # the available page frame, preventing a trailing blank second page.
-    printable_height = PAGE_HEIGHT - (15 * mm) - (15 * mm)
+    printable_height = PAGE_HEIGHT - (12 * mm) - (12 * mm)
     one_page_invoice = KeepInFrame(
         AVAILABLE_WIDTH,
         printable_height,
@@ -1276,9 +1276,6 @@ def create_pdf_invoice(invoice, booking, customer, room):
     # send_file must receive the PDF stream positioned at its first byte.
     # Without this, some deployments/browsers can return an empty or
     # incomplete download even though ReportLab generated the document.
-    buffer.seek(0)
-    return buffer
-
     buffer.seek(0)
     return buffer
 

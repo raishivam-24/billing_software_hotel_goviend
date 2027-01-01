@@ -1273,6 +1273,12 @@ def create_pdf_invoice(invoice, booking, customer, room):
 
     doc.build([one_page_invoice])
 
+    # send_file must receive the PDF stream positioned at its first byte.
+    # Without this, some deployments/browsers can return an empty or
+    # incomplete download even though ReportLab generated the document.
+    buffer.seek(0)
+    return buffer
+
     buffer.seek(0)
     return buffer
 

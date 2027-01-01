@@ -1197,7 +1197,21 @@ def create_pdf_invoice(invoice, booking, customer, room):
         )
     ]
 
-    elements.append(KeepTogether(footer))
+    # Keep the footer content together using a real ReportLab Table.
+    # KeepTogether is a layout helper and cannot be drawn directly inside KeepInFrame.
+    footer_block = Table(
+        [[footer]],
+        colWidths=[AVAILABLE_WIDTH],
+        hAlign='LEFT'
+    )
+    footer_block.setStyle(TableStyle([
+        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+        ('LEFTPADDING', (0, 0), (-1, -1), 0),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 0),
+        ('TOPPADDING', (0, 0), (-1, -1), 0),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 0)
+    ]))
+    elements.append(footer_block)
     elements.append(Spacer(1, 38))
 
     signature = Table(

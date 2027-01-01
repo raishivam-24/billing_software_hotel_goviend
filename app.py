@@ -699,7 +699,7 @@ def create_pdf_invoice(invoice, booking, customer, room):
 
     from xml.sax.saxutils import escape
     from reportlab.lib.units import mm
-    from reportlab.platypus import KeepTogether
+    from reportlab.platypus import KeepTogether, KeepInFrame
 
     buffer = BytesIO()
 
@@ -1244,7 +1244,20 @@ def create_pdf_invoice(invoice, booking, customer, room):
 
     elements.append(signature)
 
-    doc.build(elements)
+    # Force the complete invoice into one printable A4 page.
+    # KeepInFrame shrinks the layout only when its natural height exceeds
+    # the available page frame, preventing a trailing blank second page.
+    printable_height = PAGE_HEIGHT - (15 * mm) - (15 * mm)
+    one_page_invoice = KeepInFrame(
+        AVAILABLE_WIDTH,
+        printable_height,
+        elements,
+        mode='shrink',
+        hAlign='LEFT',
+        vAlign='TOP'
+    )
+
+    doc.build([one_page_invoice])
 
     buffer.seek(0)
     return buffer

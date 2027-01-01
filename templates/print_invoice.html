@@ -208,12 +208,6 @@
 
 <body>
 
-<div class="toolbar">
-    <button class="print-btn" onclick="window.print()">
-        Print Invoice
-    </button>
-</div>
-
 <div class="invoice">
 
     <!-- HOTEL HEADER -->
@@ -442,10 +436,17 @@
 </div>
 
 <script>
-    // This page is opened by the Print Invoice action. Open the print
-    // dialog once; do not apply JavaScript zoom that can create extra pages.
+    // Open the native print dialog once, then close this temporary tab
+    // after the user prints or cancels. No intermediate print button/page.
     window.addEventListener('load', function () {
-        setTimeout(function () { window.print(); }, 300);
+        setTimeout(function () {
+            window.focus();
+            window.print();
+        }, 250);
+    });
+
+    window.addEventListener('afterprint', function () {
+        window.close();
     });
 </script>
 

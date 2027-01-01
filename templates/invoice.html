@@ -258,7 +258,7 @@
 
     @page {
         size: A4 portrait;
-        margin: 9mm;
+        margin: 8mm;
     }
 
     html, body {
@@ -279,17 +279,18 @@
     }
 
     .invoice-box {
-        position: absolute !important;
+        position: fixed !important;
         left: 0 !important;
         top: 0 !important;
-        width: 100% !important;
-        max-width: none !important;
+        width: 194mm !important;
+        max-width: 194mm !important;
         margin: 0 !important;
         padding: 0 !important;
         box-shadow: none !important;
         border: none !important;
         border-radius: 0 !important;
         overflow: visible !important;
+        transform-origin: top left !important;
     }
 
     .invoice-actions,
@@ -432,7 +433,7 @@
     }
 }
 
-@media (max-width: 700px) {
+@media screen and (max-width: 700px) {
     .invoice-box {
         padding: 15px;
     }
@@ -865,8 +866,25 @@
 
 {% block extra_js %}
 <script>
-function printInvoice() {
-    window.print();
-}
+(function () {
+    function fitInvoiceToSingleA4Page() {
+        const invoice = document.querySelector('.invoice-box');
+        if (!invoice) return;
+
+        // A4 printable area: 297mm minus 16mm top/bottom margins.
+        const printableHeight = (297 - 16) * 96 / 25.4;
+        const printableWidth = (210 - 16) * 96 / 25.4;
+
+        invoice.style.zoom = '1';
+        invoice.style.width = printableWidth + 'px';
+        invoice.style.maxWidth = printableWidth + 'px';
+
+        const contentHeight = invoice.scrollHeight;
+        const scale = Math.min(1, printableHeight / contentHeight);
+        invoice.style.zoom = String(scale);
+    }
+
+    window.addEventListener('beforeprint', fitInvoiceToSingleA4Page);
+})();
 </script>
 {% endblock %}

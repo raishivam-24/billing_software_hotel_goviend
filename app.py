@@ -704,8 +704,8 @@ def create_pdf_invoice(invoice, booking, customer, room):
     buffer = BytesIO()
 
     PAGE_WIDTH, PAGE_HEIGHT = A4
-    LEFT_MARGIN = 22 * mm
-    RIGHT_MARGIN = 22 * mm
+    LEFT_MARGIN = 15 * mm
+    RIGHT_MARGIN = 15 * mm
     AVAILABLE_WIDTH = PAGE_WIDTH - LEFT_MARGIN - RIGHT_MARGIN
 
     doc = SimpleDocTemplate(
@@ -741,8 +741,8 @@ def create_pdf_invoice(invoice, booking, customer, room):
         'PDFNormal',
         parent=styles['Normal'],
         fontName='Helvetica',
-        fontSize=8,
-        leading=11,
+        fontSize=9.5,
+        leading=13,
         textColor=colors.black,
         wordWrap='CJK'
     )
@@ -750,16 +750,16 @@ def create_pdf_invoice(invoice, booking, customer, room):
     small = ParagraphStyle(
         'PDFSmall',
         parent=normal,
-        fontSize=7.5,
-        leading=10
+        fontSize=9,
+        leading=12
     )
 
     section = ParagraphStyle(
         'PDFSection',
         parent=normal,
         fontName='Helvetica-Bold',
-        fontSize=8.5,
-        leading=11,
+        fontSize=10.5,
+        leading=13,
         spaceAfter=5
     )
 
@@ -767,8 +767,8 @@ def create_pdf_invoice(invoice, booking, customer, room):
         'PDFHotel',
         parent=normal,
         fontName='Helvetica-Bold',
-        fontSize=16,
-        leading=19
+        fontSize=17,
+        leading=20
     )
 
     title_style = ParagraphStyle(
@@ -858,10 +858,10 @@ def create_pdf_invoice(invoice, booking, customer, room):
                 qr = ''
 
     header_widths = [
-        55,
-        AVAILABLE_WIDTH * 0.49,
+        48,
+        AVAILABLE_WIDTH * 0.48,
         AVAILABLE_WIDTH * 0.34,
-        48
+        44
     ]
 
     # Normalize widths to exact printable width.
@@ -985,14 +985,12 @@ def create_pdf_invoice(invoice, booking, customer, room):
         )
     ]
 
-    column_width = AVAILABLE_WIDTH / 3
-
     info = Table(
         [[bill_lines, guest_lines, booking_lines]],
         colWidths=[
-            column_width,
-            column_width,
-            column_width
+            AVAILABLE_WIDTH * 0.31,
+            AVAILABLE_WIDTH * 0.33,
+            AVAILABLE_WIDTH * 0.36
         ]
     )
 
@@ -1005,7 +1003,7 @@ def create_pdf_invoice(invoice, booking, customer, room):
     ]))
 
     elements.append(info)
-    elements.append(Spacer(1, 24))
+    elements.append(Spacer(1, 16))
 
     # ------------------------------------------------
     # INVOICE ITEMS
@@ -1088,12 +1086,12 @@ def create_pdf_invoice(invoice, booking, customer, room):
 
     # All columns together equal the printable page width.
     item_widths = [
-        30,
-        AVAILABLE_WIDTH - 30 - 58 - 75 - 72 - 75,
-        58,
-        75,
-        72,
-        75
+        AVAILABLE_WIDTH * 0.07,
+        AVAILABLE_WIDTH * 0.36,
+        AVAILABLE_WIDTH * 0.13,
+        AVAILABLE_WIDTH * 0.15,
+        AVAILABLE_WIDTH * 0.14,
+        AVAILABLE_WIDTH * 0.15
     ]
 
     item_table = Table(
@@ -1143,7 +1141,7 @@ def create_pdf_invoice(invoice, booking, customer, room):
         ]
     ]
 
-    totals_width = AVAILABLE_WIDTH * 0.48
+    totals_width = AVAILABLE_WIDTH * 0.44
 
     totals = Table(
         totals_rows,

@@ -860,8 +860,8 @@ def create_pdf_invoice(invoice, booking, customer, room):
     # Keep hotel details wide, with invoice metadata and QR on the right.
     header_widths = [
         48,
-        AVAILABLE_WIDTH - 48 - 54 - 44,
-        54,
+        AVAILABLE_WIDTH - 48 - 105 - 44,
+        105,
         44
     ]
 
@@ -958,33 +958,33 @@ def create_pdf_invoice(invoice, booking, customer, room):
         )),
         Paragraph(
             '<b>Booking ID:</b> ' + safe(booking.booking_id),
-            small
+            right_style
         ),
         Paragraph(
             '<b>Purpose:</b> ' + safe(booking.purpose_of_visit),
-            small
+            right_style
         ),
         Paragraph(
             '<b>' + safe(room_text) + '</b>',
-            small
+            right_style
         ),
         Paragraph(
             '<b>Persons:</b> ' + safe(booking.number_of_persons or 1),
-            small
+            right_style
         ),
         Paragraph(
             '<b>Check-in:</b> ' +
             check_in.strftime('%d %b %Y, %I:%M %p'),
-            small
+            right_style
         ),
         Paragraph(
             '<b>Check-out:</b> ' +
             check_out.strftime('%d %b %Y, %I:%M %p'),
-            small
+            right_style
         ),
         Paragraph(
             '<b>Nights:</b> ' + safe(booking.stay_duration),
-            small
+            right_style
         )
     ]
 

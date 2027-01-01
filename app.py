@@ -857,18 +857,13 @@ def create_pdf_invoice(invoice, booking, customer, room):
             except Exception:
                 qr = ''
 
+    # Keep hotel details wide, with invoice metadata and QR on the right.
     header_widths = [
         48,
-        AVAILABLE_WIDTH * 0.48,
-        AVAILABLE_WIDTH * 0.34,
+        AVAILABLE_WIDTH - 48 - 54 - 44,
+        54,
         44
     ]
-
-    # Normalize widths to exact printable width.
-    header_widths[1] = (
-        AVAILABLE_WIDTH - header_widths[0]
-        - header_widths[2] - header_widths[3]
-    )
 
     header = Table(
         [[logo, hotel_details, invoice_details, qr]],
@@ -921,14 +916,20 @@ def create_pdf_invoice(invoice, booking, customer, room):
         )
 
     guest_lines = [
-        Paragraph('GUEST DETAILS', section),
-        Paragraph('<b>' + safe(guest_name) + '</b>', normal),
-        Paragraph(safe(guest_phone), small)
+        Paragraph('GUEST DETAILS', ParagraphStyle(
+            'GuestSection', parent=section, alignment=TA_CENTER
+        )),
+        Paragraph('<b>' + safe(guest_name) + '</b>', center_style),
+        Paragraph(safe(guest_phone), ParagraphStyle(
+            'GuestPhone', parent=small, alignment=TA_CENTER
+        ))
     ]
 
     if customer and customer.address:
         guest_lines.append(
-            Paragraph(safe(customer.address), small)
+            Paragraph(safe(customer.address), ParagraphStyle(
+                'GuestAddress', parent=small, alignment=TA_CENTER
+            ))
         )
 
     if booking.booking_category == 'custom':
@@ -952,7 +953,9 @@ def create_pdf_invoice(invoice, booking, customer, room):
     check_out = booking.actual_check_out or booking.check_out
 
     booking_lines = [
-        Paragraph('BOOKING DETAILS', section),
+        Paragraph('BOOKING DETAILS', ParagraphStyle(
+            'BookingSection', parent=section, alignment=TA_RIGHT
+        )),
         Paragraph(
             '<b>Booking ID:</b> ' + safe(booking.booking_id),
             small
@@ -1003,7 +1006,7 @@ def create_pdf_invoice(invoice, booking, customer, room):
     ]))
 
     elements.append(info)
-    elements.append(Spacer(1, 16))
+    elements.append(Spacer(1, 20))
 
     # ------------------------------------------------
     # INVOICE ITEMS
@@ -1195,7 +1198,7 @@ def create_pdf_invoice(invoice, booking, customer, room):
     ]
 
     elements.append(KeepTogether(footer))
-    elements.append(Spacer(1, 48))
+    elements.append(Spacer(1, 38))
 
     signature = Table(
         [

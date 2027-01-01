@@ -556,11 +556,16 @@
 
     window.addEventListener('beforeprint', fitInvoiceToA4);
     window.addEventListener('load', function () {
-        if (document.fonts && document.fonts.ready) {
-            document.fonts.ready.then(fitInvoiceToA4);
-        } else {
+        const ready = (document.fonts && document.fonts.ready)
+            ? document.fonts.ready
+            : Promise.resolve();
+
+        ready.then(function () {
             fitInvoiceToA4();
-        }
+            // The main invoice's Print button opens this page specifically
+            // to show the browser's print dialog for the clean A4 invoice.
+            setTimeout(function () { window.print(); }, 250);
+        });
     });
 })();
 </script>

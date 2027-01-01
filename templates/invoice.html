@@ -843,6 +843,8 @@
     <div class="invoice-actions no-print">
 
         <a href="{{ url_for('print_invoice_page', invoice_id=invoice.id) }}"
+           target="_blank"
+           rel="noopener"
            class="btn btn-primary">
             <i class="fas fa-print"></i> Print Invoice
         </a>

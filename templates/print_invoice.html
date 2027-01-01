@@ -155,31 +155,34 @@
         }
 
         @media print {
+            @page { size: A4 portrait; margin: 0; }
+
             html, body {
                 width: 210mm !important;
-                height: 297mm !important;
-                min-height: 297mm !important;
                 margin: 0 !important;
                 padding: 0 !important;
-                overflow: hidden !important;
                 background: #fff !important;
+                color: #111 !important;
                 -webkit-print-color-adjust: exact;
                 print-color-adjust: exact;
             }
+
+            /* Natural content height prevents a trailing blank second page. */
             .invoice {
                 display: block !important;
                 box-sizing: border-box !important;
-                width: 210mm !important;
-                max-width: 210mm !important;
-                height: 297mm !important;
-                min-height: 297mm !important;
-                margin: 0 !important;
-                padding: 12mm 14mm !important;
-                overflow: hidden !important;
+                width: 182mm !important;
+                max-width: 182mm !important;
+                height: auto !important;
+                min-height: 0 !important;
+                margin: 0 auto !important;
+                padding: 10mm 0 8mm !important;
+                overflow: visible !important;
                 zoom: 1 !important;
-                page-break-after: avoid !important;
-                break-after: avoid-page !important;
+                page-break-after: auto !important;
+                break-after: auto !important;
             }
+
             .toolbar { display: none !important; }
             .header, .info-grid, .items, .summary, .thank-you,
             .terms, .signatures, tr {

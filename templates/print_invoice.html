@@ -9,8 +9,8 @@
     <style>
         /* The print page is the single source of truth for browser printing. */
         @page {
-            size: A4 portrait;
-            margin: 8mm;
+            size: 210mm 297mm;
+            margin: 0;
         }
 
         * { box-sizing: border-box; }
@@ -156,24 +156,28 @@
 
         @media print {
             html, body {
-                width: auto !important;
-                height: auto !important;
-                min-height: 0 !important;
+                width: 210mm !important;
+                height: 297mm !important;
+                min-height: 297mm !important;
                 margin: 0 !important;
                 padding: 0 !important;
+                overflow: hidden !important;
                 background: #fff !important;
                 -webkit-print-color-adjust: exact;
                 print-color-adjust: exact;
             }
             .invoice {
-                width: 194mm !important;
-                max-width: 194mm !important;
+                display: block !important;
+                box-sizing: border-box !important;
+                width: 210mm !important;
+                max-width: 210mm !important;
+                height: 297mm !important;
+                min-height: 297mm !important;
                 margin: 0 !important;
-                padding: 0 !important;
+                padding: 12mm 14mm !important;
+                overflow: hidden !important;
                 zoom: 1 !important;
-                page-break-before: avoid !important;
                 page-break-after: avoid !important;
-                break-before: avoid-page !important;
                 break-after: avoid-page !important;
             }
             .toolbar { display: none !important; }
